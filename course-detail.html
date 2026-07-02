@@ -26,6 +26,9 @@
     </div>
   </div>
 
+  <script nomodule>
+  document.body.innerHTML = '<div style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center;padding:24px"><h2>&#9888; Web Server Required</h2><p style="color:#555">LearnForge uses ES6 modules which require HTTP. Open via a server:</p><pre style="background:#f4f4f4;padding:12px;border-radius:8px;text-align:left;font-size:0.9rem">npx serve .<br># or: python -m http.server 8080</pre><p>Or enable <strong>GitHub Pages</strong> on the repository for a free live URL.</p></div>';
+</script>
   <script type="module">
     import { requireAuth, getFullUser } from './js/auth.js';
     import { initNav, showToast } from './js/nav.js';

@@ -1,6 +1,6 @@
 // IndexedDB wrapper — single shared promise for DB connection
 const DB_NAME = 'lmsDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let _dbPromise = null;
 
 export function openDB() {
@@ -40,7 +40,7 @@ export function openDB() {
         sessions.createIndex('userId', 'userId', { unique: false });
 
         // userSettings
-        db.createObjectStore('userSettings', { keyPath: 'userId' });
+        db.createObjectStore('userSettings', { keyPath: 'id' });
 
         // lessonProgress
         const progress = db.createObjectStore('lessonProgress', { keyPath: 'id' });
@@ -163,7 +163,7 @@ export async function seedIfNeeded(questionsData, coursesData) {
 
     questionsData.forEach(q => qStore.put(q));
     coursesData.forEach(c => cStore.put(c));
-    sStore.put({ userId: '__seeded__', value: true, date: Date.now() });
+    sStore.put({ id: '__seeded__', value: true, date: Date.now() });
 
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);

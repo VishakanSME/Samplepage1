@@ -100,7 +100,7 @@ export function applyTheme(name) {
 export async function loadTheme(userId) {
   let themeName = 'default';
   if (userId) {
-    const settings = await get('userSettings', userId);
+    const settings = await get('userSettings', `settings_${userId}`);
     if (settings && settings.theme) themeName = settings.theme;
   } else {
     themeName = localStorage.getItem('lms_theme') || 'default';
@@ -111,7 +111,7 @@ export async function loadTheme(userId) {
 
 export async function saveTheme(userId, themeName) {
   if (userId) {
-    const existing = await get('userSettings', userId) || { userId };
+    const existing = await get('userSettings', `settings_${userId}`) || { id: `settings_${userId}`, userId };
     existing.theme = themeName;
     await put('userSettings', existing);
   } else {
