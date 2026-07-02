@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Courses — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container">
+      <div class="page-header flex-between" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="page-title">📚 Course Catalog</h1>
+          <p class="page-subtitle">10 free courses across 5 subjects</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input class="form-control" id="searchInput" placeholder="Search courses..." style="width:220px;" oninput="filterCourses()">
+          <select class="form-control" id="catFilter" onchange="filterCourses()" style="width:160px;">
+            <option value="">All Categories</option>
+            <option value="aptitude">Aptitude</option>
+            <option value="logic">Logic</option>
+            <option value="verbal">Verbal</option>
+            <option value="math">Math</option>
+            <option value="cs">Computer Science</option>
+          </select>
+          <select class="form-control" id="diffFilter" onchange="filterCourses()" style="width:140px;">
+            <option value="">Any Level</option>
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-2" id="coursesGrid">
+        <div class="no-data">Loading courses...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getFullUser } from './js/auth.js';
+    import { initNav, showToast } from './js/nav.js';
+    import { getAll, put } from './js/db.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('courses.html');
+
+    const COURSE_ICONS = { aptitude: '🔢', logic: '🧩', verbal: '📖', math: '📐', cs: '💻', default: '📚' };
+    let allCourses = [], user = null;
+
+    async function load() {
+      allCourses = await getAll('courses');
+      user = await getFullUser(session.userId);
+      renderCourses(allCourses);
+    }
+
+    window.filterCourses = () => {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const cat = document.getElementById('catFilter').value;
+      const diff = document.getElementById('diffFilter').value;
+      const filtered = allCourses.filter(c => {
+        const matchSearch = !search || c.title.toLowerCase().includes(search) || c.description.toLowerCase().includes(search) || c.tags.some(t => t.includes(search));
+        const matchCat = !cat || c.category === cat;
+        const matchDiff = !diff || c.difficulty === diff;
+        return matchSearch && matchCat && matchDiff;
+      });
+      renderCourses(filtered);
+    };
+
+    function isEnrolled(courseId) {
+      return (user?.enrolledCourses || []).includes(courseId);
+    }
+
+    function getProgress(courseId) {
+      const totalLessons = allCourses.find(c => c.id === courseId)?.modules?.flatMap(m => m.lessons).length || 0;
+      const completed = (user?.completedLessons || []).filter(id => id.startsWith(courseId)).length;
+      return totalLessons > 0 ? Math.round((completed / totalLessons) * 100) : 0;
+    }
+
+    function renderCourses(courses) {
+      const grid = document.getElementById('coursesGrid');
+      if (!courses.length) { grid.innerHTML = '<div class="no-data">No courses found matching your filters.</div>'; return; }
+      grid.innerHTML = courses.map(c => {
+        const enrolled = isEnrolled(c.id);
+        const progress = enrolled ? getProgress(c.id) : 0;
+        const icon = COURSE_ICONS[c.category] || COURSE_ICONS.default;
+        const totalLessons = c.modules?.flatMap(m => m.lessons).length || 0;
+        const stars = '⭐'.repeat(Math.round(c.rating));
+        return `
+          <div class="course-card animate-fade-in">
+            <div class="course-thumbnail" style="background:var(--primary-light);">${icon}</div>
+            <div class="course-body">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="course-badge badge-${c.difficulty.toLowerCase()}">${c.difficulty}</span>
+                <span class="tag">${c.category}</span>
+              </div>
+              <h3 class="course-title">${c.title}</h3>
+              <p style="font-size:0.85rem;color:var(--text-muted);line-height:1.5;">${c.description}</p>
+              <div class="course-meta">
+                <span>👨‍🏫 ${c.instructor}</span>
+                <span>⏱ ${c.duration}</span>
+                <span>📖 ${totalLessons} lessons</span>
+              </div>
+              ${enrolled ? `<div class="course-progress"><div class="course-progress-fill" style="width:${progress}%"></div></div>
+                <div style="font-size:0.75rem;color:var(--text-muted);">${progress}% complete</div>` : ''}
+            </div>
+            <div class="course-footer">
+              <div>
+                <div class="stars">${stars}</div>
+                <div class="enrolled-count">${c.enrolledCount.toLocaleString()} enrolled</div>
+              </div>
+              ${enrolled
+                ? `<a href="course-detail.html?id=${c.id}" class="btn btn-success btn-sm">Continue →</a>`
+                : `<button class="btn btn-primary btn-sm" onclick="enroll('${c.id}')">Enroll Free</button>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.enroll = async (courseId) => {
+      if (!user) return;
+      if (!(user.enrolledCourses || []).includes(courseId)) {
+        user.enrolledCourses = [...(user.enrolledCourses || []), courseId];
+        await put('users', user);
+        showToast('Enrolled! Start learning now.', 'success');
+        renderCourses(document.getElementById('searchInput').value || document.getElementById('catFilter').value
+          ? allCourses.filter(c => c.id === courseId || document.getElementById('coursesGrid').innerHTML.includes(c.id))
+          : allCourses);
+      }
+    };
+
+    await load();
+  </script>
+</body>
+</html>

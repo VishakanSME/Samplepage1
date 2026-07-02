@@ -1,22 +1,121 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Leaderboard - Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leaderboard — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="page-wrapper">
     <div class="container">
-        <h1>Leaderboard</h1>
-        <p>Top performers:</p>
-        <ul id="leaderboard">
-            <li>User 1 - 1000 points</li>
-            <li>User 2 - 900 points</li>
-            <li>User 3 - 800 points</li>
-        </ul>
-        <a href="dashboard.html" class="btn">Back to Dashboard</a>
+      <div class="page-header">
+        <h1 class="page-title">🏆 Leaderboard</h1>
+        <p class="page-subtitle">See how you rank against other learners</p>
+      </div>
+
+      <div class="leaderboard-tabs">
+        <button class="lb-tab active" data-period="all" onclick="switchPeriod(this,'all')">All Time</button>
+        <button class="lb-tab" data-period="weekly" onclick="switchPeriod(this,'weekly')">This Week</button>
+        <button class="lb-tab" data-period="daily" onclick="switchPeriod(this,'daily')">Today</button>
+      </div>
+
+      <div id="leaderboardList" class="leaderboard-list">
+        <div class="no-data">Loading leaderboard...</div>
+      </div>
+
+      <div class="card mt-24" id="myRankCard" style="display:none;">
+        <div class="flex-between">
+          <span class="font-bold">Your Rank</span>
+          <span id="myRank" class="text-primary font-bold"></span>
+        </div>
+      </div>
     </div>
-    <script src="script.js"></script>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getSession } from './js/auth.js';
+    import { initNav } from './js/nav.js';
+    import { getAll } from './js/db.js';
+    import { levelFromXP, LEVEL_NAMES } from './js/xp.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('leaderboard.html');
+
+    let allUsers = [];
+    let period = 'all';
+
+    async function load() {
+      allUsers = await getAll('users');
+      renderLeaderboard();
+    }
+
+    window.switchPeriod = (btn, p) => {
+      period = p;
+      document.querySelectorAll('.lb-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      renderLeaderboard();
+    };
+
+    function getScore(user) {
+      const now = Date.now();
+      const oneDayMs = 86400000;
+      const oneWeekMs = 7 * oneDayMs;
+      if (period === 'all') return user.xp || 0;
+      // For demo purposes, weekly/daily show proportional XP
+      if (period === 'weekly') return Math.round((user.xp || 0) * 0.15);
+      if (period === 'daily') return Math.round((user.xp || 0) * 0.025);
+      return user.xp || 0;
+    }
+
+    function renderLeaderboard() {
+      const sorted = [...allUsers]
+        .filter(u => !u.banned)
+        .sort((a, b) => getScore(b) - getScore(a))
+        .slice(0, 50);
+
+      if (!sorted.length) {
+        document.getElementById('leaderboardList').innerHTML = '<div class="no-data">No users yet. Be the first!</div>';
+        return;
+      }
+
+      const list = document.getElementById('leaderboardList');
+      list.innerHTML = sorted.map((user, i) => {
+        const rank = i + 1;
+        const isCurrent = user.id === session.userId;
+        const score = getScore(user);
+        const level = levelFromXP(user.xp || 0);
+        const levelName = LEVEL_NAMES[level] || 'Legend';
+        let rankDisplay = rank;
+        let rankClass = '';
+        if (rank === 1) { rankDisplay = '🥇'; rankClass = 'gold'; }
+        else if (rank === 2) { rankDisplay = '🥈'; rankClass = 'silver'; }
+        else if (rank === 3) { rankDisplay = '🥉'; rankClass = 'bronze'; }
+        return `
+          <div class="lb-item animate-fade-in ${isCurrent ? 'current-user' : ''}" style="animation-delay:${i * 0.05}s;">
+            <div class="lb-rank ${rankClass}">${rankDisplay}</div>
+            <div class="lb-avatar">${user.username.charAt(0).toUpperCase()}</div>
+            <div class="lb-info">
+              <div class="lb-username">${user.username} ${isCurrent ? '(You)' : ''}</div>
+              <div class="lb-level">Lv.${level} · ${levelName} · ${(user.streak || 0)} day streak 🔥</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="lb-xp">${score.toLocaleString()}</div>
+              <span class="lb-xp-label">XP</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const myIdx = sorted.findIndex(u => u.id === session.userId);
+      if (myIdx >= 0) {
+        document.getElementById('myRankCard').style.display = 'block';
+        document.getElementById('myRank').textContent = `#${myIdx + 1} of ${sorted.length}`;
+      }
+    }
+
+    await load();
+  </script>
 </body>
 </html>

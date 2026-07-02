@@ -1,20 +1,104 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Feedback & Support - Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Feedback — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Feedback & Support</h1>
-        <form id="feedbackForm">
-            <textarea id="feedback" placeholder="Enter your feedback here..." required></textarea>
-            <button type="submit" class="btn">Submit Feedback</button>
-        </form>
-        <a href="dashboard.html" class="btn">Back to Dashboard</a>
+  <div class="page-wrapper">
+    <div class="container-narrow">
+      <div class="page-header">
+        <h1 class="page-title">💬 Feedback</h1>
+        <p class="page-subtitle">Help us improve LearnForge</p>
+      </div>
+
+      <div class="card" id="feedbackForm">
+        <div class="form-group">
+          <label class="form-label">Feedback Type</label>
+          <select class="form-control" id="feedType">
+            <option value="bug">🐛 Bug Report</option>
+            <option value="feature">💡 Feature Request</option>
+            <option value="content">📚 Content Issue</option>
+            <option value="general">💬 General Feedback</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subject</label>
+          <input class="form-control" id="feedSubject" placeholder="Brief summary of your feedback...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Details</label>
+          <textarea class="form-control" id="feedDetails" rows="5" placeholder="Please describe your feedback in detail..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rating (1-5 stars)</label>
+          <div id="starRating" style="display:flex;gap:8px;font-size:1.8rem;cursor:pointer;margin-top:4px;">
+            <span class="star" data-val="1">☆</span>
+            <span class="star" data-val="2">☆</span>
+            <span class="star" data-val="3">☆</span>
+            <span class="star" data-val="4">☆</span>
+            <span class="star" data-val="5">☆</span>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="submitFeedback()">📤 Submit Feedback</button>
+      </div>
+
+      <div class="card mt-20" id="feedbackThanks" style="display:none;text-align:center;">
+        <div style="font-size:3rem;margin-bottom:12px;">🙏</div>
+        <h2 style="margin-bottom:8px;">Thank you!</h2>
+        <p class="text-muted">Your feedback has been saved locally. We appreciate your input!</p>
+        <a href="dashboard.html" class="btn btn-primary mt-16">Back to Dashboard</a>
+      </div>
     </div>
-    <script src="script.js"></script>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast } from './js/nav.js';
+    import { put } from './js/db.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('feedback.html');
+
+    let selectedRating = 0;
+    document.querySelectorAll('.star').forEach(star => {
+      star.addEventListener('mouseenter', () => {
+        const val = parseInt(star.dataset.val);
+        document.querySelectorAll('.star').forEach((s, i) => {
+          s.textContent = i < val ? '★' : '☆';
+          s.style.color = i < val ? '#fbbc04' : 'var(--text-muted)';
+        });
+      });
+      star.addEventListener('mouseleave', () => {
+        document.querySelectorAll('.star').forEach((s, i) => {
+          s.textContent = i < selectedRating ? '★' : '☆';
+          s.style.color = i < selectedRating ? '#fbbc04' : 'var(--text-muted)';
+        });
+      });
+      star.addEventListener('click', () => {
+        selectedRating = parseInt(star.dataset.val);
+      });
+    });
+
+    window.submitFeedback = async () => {
+      const subject = document.getElementById('feedSubject').value.trim();
+      const details = document.getElementById('feedDetails').value.trim();
+      if (!subject || !details) { showToast('Please fill in all fields.', 'error'); return; }
+      const record = {
+        id: `fb_${session.userId}_${Date.now()}`,
+        userId: session.userId,
+        type: document.getElementById('feedType').value,
+        subject, details,
+        rating: selectedRating,
+        date: Date.now()
+      };
+      await put('userSettings', { ...record, id: record.id });
+      document.getElementById('feedbackForm').style.display = 'none';
+      document.getElementById('feedbackThanks').style.display = 'block';
+    };
+  </script>
 </body>
 </html>

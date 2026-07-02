@@ -1,21 +1,219 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register - Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .quiz-step { display: none; }
+    .quiz-step.active { display: block; animation: fadeIn 0.3s ease; }
+    .style-option { padding: 14px 18px; border: 2px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; transition: all var(--transition); margin-bottom: 10px; display: flex; align-items: center; gap: 12px; }
+    .style-option:hover { border-color: var(--primary); background: var(--primary-light); }
+    .style-option.selected { border-color: var(--primary); background: var(--primary-light); font-weight: 600; }
+    .style-icon { font-size: 1.5rem; flex-shrink: 0; }
+    .quiz-progress { display: flex; gap: 8px; margin-bottom: 20px; }
+    .quiz-dot { flex: 1; height: 4px; border-radius: 10px; background: var(--border); transition: background 0.3s; }
+    .quiz-dot.done { background: var(--primary); }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>Register</h1>
-        <form id="registerForm">
-            <input type="text" id="username" placeholder="Username" required>
-            <input type="password" id="password" placeholder="Password" required>
-            <button type="submit" class="btn">Sign Up</button>
-        </form>
-        <p>Already have an account? <a href="login.html">Login here</a></p>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-brand-icon">🎓</span>
+        <span class="auth-brand-name">LearnForge</span>
+      </div>
+
+      <!-- Step 1: Account Info -->
+      <div class="quiz-step active" id="step1">
+        <h2 class="auth-title">Create Your Account</h2>
+        <div id="regError" class="form-error mb-16" style="display:none;"></div>
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input class="form-control" id="username" type="text" placeholder="your_username" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" id="email" type="email" placeholder="you@example.com" autocomplete="email" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-control" id="password" type="password" placeholder="Min. 6 characters" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          <select class="form-control" id="role">
+            <option value="student">Student</option>
+            <option value="instructor">Instructor</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-block" id="nextBtn1">Next: Learning Style →</button>
+        <div class="auth-footer">Already have an account? <a href="login.html">Sign in</a></div>
+      </div>
+
+      <!-- Step 2-5: Learning DNA Quiz -->
+      <div class="quiz-step" id="step2">
+        <h2 class="auth-title">🔬 Learning DNA Quiz</h2>
+        <p class="text-muted text-sm mb-16">4 quick questions to personalize your experience</p>
+        <div class="quiz-progress">
+          <div class="quiz-dot done" id="dot1"></div>
+          <div class="quiz-dot" id="dot2"></div>
+          <div class="quiz-dot" id="dot3"></div>
+          <div class="quiz-dot" id="dot4"></div>
+        </div>
+
+        <div id="quizBody"></div>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+          <button class="btn btn-ghost btn-sm" id="quizBack">← Back</button>
+          <button class="btn btn-primary" id="quizNext" style="flex:1;" disabled>Next →</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Done -->
+      <div class="quiz-step" id="step3">
+        <div class="text-center">
+          <span style="font-size:3rem; display:block; margin-bottom:16px;">🎉</span>
+          <h2 class="auth-title">You're all set!</h2>
+          <p class="text-muted mb-24">Creating your account and personalizing your experience...</p>
+          <div id="registerStatus" class="form-error" style="display:none;"></div>
+        </div>
+      </div>
     </div>
-    <script src="script.js"></script>
+  </div>
+
+  <script type="module">
+    import { register } from './js/auth.js';
+    import { loadTheme } from './js/themes.js';
+    import { QUESTIONS } from './js/data/questions.js';
+    import { COURSES } from './js/data/courses.js';
+    import { seedIfNeeded } from './js/db.js';
+
+    loadTheme(null);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+    const QUIZ_QUESTIONS = [
+      {
+        q: 'When learning something new, you prefer to:',
+        options: [
+          { label: '🎨 See diagrams, charts, and color-coded notes', style: 'visual' },
+          { label: '🎧 Listen to explanations or talks', style: 'auditory' },
+          { label: '📖 Read detailed text and take written notes', style: 'reading' },
+          { label: '🤚 Try it out hands-on through practice', style: 'kinesthetic' },
+        ]
+      },
+      {
+        q: 'When you forget something, you tend to:',
+        options: [
+          { label: '🖼️ Picture where you saw it written', style: 'visual' },
+          { label: '🔊 Try to recall what it sounded like', style: 'auditory' },
+          { label: '📝 Rewrite it until it sticks', style: 'reading' },
+          { label: '💪 Recreate the situation you learned it in', style: 'kinesthetic' },
+        ]
+      },
+      {
+        q: 'In your ideal study session, you would:',
+        options: [
+          { label: '🗺️ Draw mind maps and highlight key terms', style: 'visual' },
+          { label: '🎙️ Explain concepts out loud or join a discussion', style: 'auditory' },
+          { label: '📚 Read textbooks and write detailed summaries', style: 'reading' },
+          { label: '🏋️ Solve practice problems and build projects', style: 'kinesthetic' },
+        ]
+      },
+      {
+        q: 'Which of these sounds most like you?',
+        options: [
+          { label: '👁️ I remember faces better than names', style: 'visual' },
+          { label: '👂 I often hum or talk to myself while thinking', style: 'auditory' },
+          { label: '📓 I make lists and take extensive notes', style: 'reading' },
+          { label: '🖱️ I learn best by doing, not watching', style: 'kinesthetic' },
+        ]
+      },
+    ];
+
+    let currentQ = 0;
+    let answers = [];
+    let selectedStyle = null;
+
+    function showQuestion() {
+      const q = QUIZ_QUESTIONS[currentQ];
+      document.getElementById('quizBody').innerHTML = `
+        <p class="font-bold mb-16">${q.q}</p>
+        ${q.options.map((o, i) => `
+          <div class="style-option" data-style="${o.style}" data-idx="${i}" onclick="selectStyle(this, '${o.style}')">
+            <span class="style-icon">${o.label.split(' ')[0]}</span>
+            <span>${o.label.split(' ').slice(1).join(' ')}</span>
+          </div>
+        `).join('')}
+      `;
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`dot${i + 1}`).classList.toggle('done', i <= currentQ);
+      }
+      document.getElementById('quizNext').disabled = true;
+    }
+
+    window.selectStyle = (el, style) => {
+      document.querySelectorAll('.style-option').forEach(o => o.classList.remove('selected'));
+      el.classList.add('selected');
+      selectedStyle = style;
+      document.getElementById('quizNext').disabled = false;
+    };
+
+    document.getElementById('nextBtn1').addEventListener('click', () => {
+      const u = document.getElementById('username').value.trim();
+      const e = document.getElementById('email').value.trim();
+      const p = document.getElementById('password').value;
+      const err = document.getElementById('regError');
+      if (!u || !e || !p) { err.textContent = 'All fields are required.'; err.style.display = 'block'; return; }
+      if (p.length < 6) { err.textContent = 'Password must be at least 6 characters.'; err.style.display = 'block'; return; }
+      if (!/^[^@]+@[^@]+\.[^@]+$/.test(e)) { err.textContent = 'Please enter a valid email.'; err.style.display = 'block'; return; }
+      err.style.display = 'none';
+      document.getElementById('step1').classList.remove('active');
+      document.getElementById('step2').classList.add('active');
+      showQuestion();
+    });
+
+    document.getElementById('quizNext').addEventListener('click', async () => {
+      if (!selectedStyle) return;
+      answers.push(selectedStyle);
+      selectedStyle = null;
+
+      if (currentQ < QUIZ_QUESTIONS.length - 1) {
+        currentQ++;
+        showQuestion();
+      } else {
+        // Tally learning style
+        const counts = answers.reduce((a, s) => { a[s] = (a[s] || 0) + 1; return a; }, {});
+        const learningStyle = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+
+        document.getElementById('step2').classList.remove('active');
+        document.getElementById('step3').classList.add('active');
+
+        const username = document.getElementById('username').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        const role = document.getElementById('role').value;
+
+        // Seed DB then register
+        await seedIfNeeded(QUESTIONS, COURSES);
+        const result = await register({ username, email, password, role, learningStyle });
+        const statusEl = document.getElementById('registerStatus');
+        if (result.success) {
+          statusEl.style.display = 'none';
+          setTimeout(() => { window.location.href = 'login.html'; }, 1500);
+        } else {
+          statusEl.textContent = result.error;
+          statusEl.style.display = 'block';
+          document.getElementById('step3').classList.remove('active');
+          document.getElementById('step1').classList.add('active');
+        }
+      }
+    });
+
+    document.getElementById('quizBack').addEventListener('click', () => {
+      if (currentQ > 0) { currentQ--; answers.pop(); showQuestion(); }
+      else { document.getElementById('step2').classList.remove('active'); document.getElementById('step1').classList.add('active'); }
+    });
+  </script>
 </body>
 </html>

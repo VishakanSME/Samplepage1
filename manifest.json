@@ -1,0 +1,28 @@
+{
+  "name": "LearnForge LMS",
+  "short_name": "LearnForge",
+  "description": "Free advanced LMS with spaced repetition, gamification, and offline support",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f0f4ff",
+  "theme_color": "#4285f4",
+  "orientation": "any",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%234285f4'/%3E%3Ctext y='.9em' font-size='78' x='10'%3E%F0%9F%8E%93%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%234285f4'/%3E%3Ctext y='.9em' font-size='78' x='10'%3E%F0%9F%8E%93%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Quiz", "url": "./quiz.html", "description": "Start a quiz" },
+    { "name": "Flashcards", "url": "./flashcards.html", "description": "Spaced repetition" },
+    { "name": "Dashboard", "url": "./dashboard.html", "description": "My dashboard" }
+  ]
+}

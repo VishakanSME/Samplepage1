@@ -1,21 +1,177 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Profile - Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="page-wrapper">
     <div class="container">
-        <h1>User Profile</h1>
-        <form id="profileForm">
-            <input type="text" id="profileUsername" placeholder="Username" required>
-            <input type="email" id="profileEmail" placeholder="Email" required>
-            <button type="submit" class="btn">Update Profile</button>
-        </form>
-        <a href="dashboard.html" class="btn">Back to Dashboard</a>
+      <div class="page-header">
+        <h1 class="page-title">👤 My Profile</h1>
+      </div>
+
+      <div id="profileWrap">
+        <div class="no-data">Loading profile...</div>
+      </div>
     </div>
-    <script src="script.js"></script>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getFullUser } from './js/auth.js';
+    import { initNav, showToast } from './js/nav.js';
+    import { put, query, getAll } from './js/db.js';
+    import { levelFromXP, levelProgress, xpToNextLevel, LEVEL_NAMES } from './js/xp.js';
+    import { ACHIEVEMENTS } from './js/data/achievements.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('profile.html');
+
+    const user = await getFullUser(session.userId);
+    const level = levelFromXP(user.xp);
+    const prog = levelProgress(user.xp);
+    const levelName = LEVEL_NAMES[level] || 'Legend';
+    const earned = new Set(user.achievements || []);
+
+    const STYLE_ICONS = { visual: '🎨', auditory: '🎧', reading: '📖', kinesthetic: '🤚' };
+    const STYLE_LABELS = { visual: 'Visual Learner', auditory: 'Auditory Learner', reading: 'Reading Learner', kinesthetic: 'Kinesthetic Learner' };
+
+    const AVATARS = ['🧑‍🎓', '👩‍💻', '🧑‍🔬', '👨‍🏫', '🧑‍🎨', '👩‍🚀', '🦸', '🧙', '👩‍⚕️', '🧑‍⚖️',
+                     '🎓', '🔬', '🧠', '🎯', '🌟', '🔥', '💡', '⚡', '🏆', '🚀'];
+
+    let selectedAvatar = user.avatar || '🧑‍🎓';
+
+    document.getElementById('profileWrap').innerHTML = `
+      <div class="profile-header">
+        <div class="profile-avatar" id="avatarDisplay" onclick="openAvatarPicker()">${selectedAvatar}</div>
+        <div>
+          <div class="profile-name">${user.username}</div>
+          <div class="profile-role">${user.role}</div>
+          <div class="learning-style-badge">${STYLE_ICONS[user.learningStyle] || '📖'} ${STYLE_LABELS[user.learningStyle] || 'Learner'}</div>
+          <div style="margin-top:8px;font-size:0.85rem;color:var(--text-muted);">Member since ${new Date(user.joinDate).toLocaleDateString()}</div>
+        </div>
+      </div>
+
+      <!-- Avatar Picker -->
+      <div id="avatarPicker" style="display:none;" class="card mb-24">
+        <div style="font-weight:700;margin-bottom:12px;">Choose Your Avatar</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          ${AVATARS.map(a => `<button onclick="selectAvatar('${a}')" style="font-size:1.8rem;padding:8px;border:2px solid ${a===selectedAvatar?'var(--primary)':'var(--border)'};border-radius:var(--radius-sm);background:var(--surface2);cursor:pointer;" id="av_${a}">${a}</button>`).join('')}
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="card mb-24">
+        <div class="card-header"><h2 class="card-title">Level & XP</h2></div>
+        <div class="flex-between mb-8">
+          <span class="font-bold">Level ${level} · ${levelName}</span>
+          <span class="text-muted text-sm">${user.xp.toLocaleString()} XP total</span>
+        </div>
+        <div class="xp-bar-large"><div class="xp-bar-fill-large" id="xpBarFill" style="width:0%"></div></div>
+        <div class="flex-between mt-8">
+          <span class="text-sm text-muted">${xpToNextLevel(user.xp)} XP to next level</span>
+          <span class="text-sm text-muted">${prog}%</span>
+        </div>
+        <div class="stat-row mt-16">
+          <div class="stat-card"><span class="stat-icon">🔥</span><div class="stat-value">${user.streak || 0}</div><div class="stat-label">Day Streak</div></div>
+          <div class="stat-card"><span class="stat-icon">📖</span><div class="stat-value">${(user.completedLessons||[]).length}</div><div class="stat-label">Lessons Done</div></div>
+          <div class="stat-card"><span class="stat-icon">📚</span><div class="stat-value">${(user.enrolledCourses||[]).length}</div><div class="stat-label">Courses</div></div>
+          <div class="stat-card"><span class="stat-icon">🏅</span><div class="stat-value">${earned.size}</div><div class="stat-label">Achievements</div></div>
+        </div>
+      </div>
+
+      <!-- Edit Profile -->
+      <div class="card mb-24">
+        <div class="card-header"><h2 class="card-title">Edit Profile</h2></div>
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input class="form-control" id="editUsername" value="${user.username}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" id="editEmail" type="email" value="${user.email}">
+        </div>
+        <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+      </div>
+
+      <!-- Achievements -->
+      <div class="card mb-24">
+        <div class="card-header">
+          <h2 class="card-title">Achievements (${earned.size}/${ACHIEVEMENTS.length})</h2>
+        </div>
+        <div class="achievements-grid">
+          ${ACHIEVEMENTS.map(a => `
+            <div class="achievement-card ${earned.has(a.id) ? 'earned' : 'locked'}">
+              <span class="ach-card-icon">${a.icon}</span>
+              <div class="ach-card-name">${a.name}</div>
+              <div class="ach-card-desc">${a.desc}</div>
+              ${earned.has(a.id) ? '<div style="font-size:0.72rem;color:var(--success);margin-top:4px;font-weight:700;">✓ Earned</div>' : '<div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">🔒 Locked</div>'}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- Data Export -->
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Data & Privacy</h2></div>
+        <p class="text-muted text-sm mb-16">Download all your learning data as JSON.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <button class="btn btn-outline" onclick="exportData()">⬇️ Export My Data</button>
+          <button class="btn btn-danger btn-sm" onclick="clearData()">🗑 Clear All Data</button>
+        </div>
+      </div>
+    `;
+
+    setTimeout(() => { document.getElementById('xpBarFill').style.width = `${prog}%`; }, 200);
+
+    window.openAvatarPicker = () => {
+      const p = document.getElementById('avatarPicker');
+      p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    };
+
+    window.selectAvatar = async (emoji) => {
+      selectedAvatar = emoji;
+      document.getElementById('avatarDisplay').textContent = emoji;
+      document.querySelectorAll('[id^="av_"]').forEach(b => b.style.borderColor = 'var(--border)');
+      document.getElementById(`av_${emoji}`)?.style.setProperty('border-color', 'var(--primary)');
+      user.avatar = emoji;
+      await put('users', user);
+      showToast('Avatar updated!', 'success');
+    };
+
+    window.saveProfile = async () => {
+      const newUsername = document.getElementById('editUsername').value.trim();
+      const newEmail = document.getElementById('editEmail').value.trim();
+      if (!newUsername || !newEmail) { showToast('Fields cannot be empty.', 'error'); return; }
+      user.username = newUsername.toLowerCase();
+      user.email = newEmail.toLowerCase();
+      await put('users', user);
+      showToast('Profile saved!', 'success');
+    };
+
+    window.exportData = async () => {
+      const attempts = await query('quizAttempts', 'userId', session.userId);
+      const cards = await query('flashcards', 'userId', session.userId);
+      const data = { user, quizAttempts: attempts, flashcards: cards, exportDate: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `learnforge-${user.username}-${Date.now()}.json`;
+      a.click(); URL.revokeObjectURL(url);
+      showToast('Data exported!', 'success');
+    };
+
+    window.clearData = () => {
+      if (confirm('This will delete ALL your data permanently. Are you sure?')) {
+        indexedDB.deleteDatabase('lmsDB');
+        localStorage.clear();
+        sessionStorage.clear();
+        location.href = 'index.html';
+      }
+    };
+  </script>
 </body>
 </html>

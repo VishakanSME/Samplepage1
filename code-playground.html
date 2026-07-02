@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Playground — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container">
+      <div class="page-header flex-between" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="page-title">💻 Code Playground</h1>
+          <p class="page-subtitle">Write and run JavaScript directly in your browser</p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-success" id="runBtn" onclick="runCode()">▶ Run</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearConsole()">Clear</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start;">
+        <!-- Challenges -->
+        <div class="card">
+          <div style="font-weight:700;font-size:0.9rem;margin-bottom:12px;">🏋️ Challenges</div>
+          <div class="challenge-list" id="challengeList"></div>
+        </div>
+
+        <!-- Editor + Console -->
+        <div>
+          <div id="challengeDesc" class="card mb-12" style="display:none;font-size:0.88rem;"></div>
+          <div class="playground-layout" style="height:auto;">
+            <div class="code-editor-wrap">
+              <div style="padding:6px 12px;background:#252526;color:#888;font-size:0.75rem;border-radius:var(--radius-sm) var(--radius-sm) 0 0;font-family:monospace;">📄 index.js — JavaScript</div>
+              <textarea class="code-editor" id="codeEditor" style="min-height:340px;border-radius:0 0 var(--radius-sm) var(--radius-sm);" spellcheck="false" placeholder="// Write your JavaScript here...
+console.log('Hello, LearnForge!');"></textarea>
+            </div>
+            <div>
+              <div style="padding:6px 12px;background:#161b22;color:#8b949e;font-size:0.75px;border-radius:var(--radius-sm) var(--radius-sm) 0 0;font-family:monospace;font-size:0.75rem;">📟 Console Output</div>
+              <div class="console-output" id="consoleOutput" style="min-height:340px;border-radius:0 0 var(--radius-sm) var(--radius-sm);">
+                <div style="color:#444;">// Output will appear here...</div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-12 flex-between">
+            <div id="testResult" style="font-size:0.88rem;"></div>
+            <div style="font-size:0.78rem;color:var(--text-muted);">Ctrl+Enter to run</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast } from './js/nav.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('code-playground.html');
+
+    const CHALLENGES = [
+      {
+        id: 'c1', title: 'Hello World', difficulty: 'Easy', solved: false,
+        desc: 'Print "Hello, World!" to the console.',
+        starter: '// Print Hello World\nconsole.log("Hello, World!");',
+        test: (output) => output.includes('Hello, World!'),
+        hint: 'Use console.log() to print to the console'
+      },
+      {
+        id: 'c2', title: 'Sum of Array', difficulty: 'Easy', solved: false,
+        desc: 'Write a function sum(arr) that returns the sum of all numbers in an array.\nExample: sum([1,2,3]) should return 6',
+        starter: 'function sum(arr) {\n  // Your code here\n}\n\nconsole.log(sum([1, 2, 3])); // Expected: 6\nconsole.log(sum([10, 20]));  // Expected: 30',
+        test: (output) => output.includes('6') && output.includes('30'),
+        hint: 'Use Array.reduce() or a for loop to accumulate the sum'
+      },
+      {
+        id: 'c3', title: 'Reverse a String', difficulty: 'Easy', solved: false,
+        desc: 'Write a function reverse(str) that returns the string reversed.\nExample: reverse("hello") returns "olleh"',
+        starter: 'function reverse(str) {\n  // Your code here\n}\n\nconsole.log(reverse("hello")); // olleh\nconsole.log(reverse("abcde")); // edcba',
+        test: (output) => output.includes('olleh') && output.includes('edcba'),
+        hint: 'Try .split("").reverse().join("")'
+      },
+      {
+        id: 'c4', title: 'FizzBuzz', difficulty: 'Easy', solved: false,
+        desc: 'Print numbers 1-20. For multiples of 3 print "Fizz", for multiples of 5 print "Buzz", for multiples of both print "FizzBuzz".',
+        starter: '// FizzBuzz from 1 to 20\nfor (let i = 1; i <= 20; i++) {\n  // Your code here\n}',
+        test: (output) => output.includes('FizzBuzz') && output.includes('Fizz') && output.includes('Buzz') && output.includes('19'),
+        hint: 'Use the modulo operator (%) to check divisibility'
+      },
+      {
+        id: 'c5', title: 'Fibonacci', difficulty: 'Medium', solved: false,
+        desc: 'Write a function fibonacci(n) that returns the nth Fibonacci number.\nfibonacci(0)=0, fibonacci(1)=1, fibonacci(7)=13',
+        starter: 'function fibonacci(n) {\n  // Your code here\n}\n\nconsole.log(fibonacci(0)); // 0\nconsole.log(fibonacci(7)); // 13\nconsole.log(fibonacci(10)); // 55',
+        test: (output) => output.includes('13') && output.includes('55'),
+        hint: 'Either use recursion or iteration. Iterative is more efficient!'
+      },
+      {
+        id: 'c6', title: 'Is Palindrome?', difficulty: 'Medium', solved: false,
+        desc: 'Write isPalindrome(str) that returns true if the string reads the same forwards and backwards (case-insensitive).',
+        starter: 'function isPalindrome(str) {\n  // Your code here\n}\n\nconsole.log(isPalindrome("racecar")); // true\nconsole.log(isPalindrome("hello")); // false\nconsole.log(isPalindrome("A man a plan a canal Panama".replace(/ /g,"")));',
+        test: (output) => output.includes('true') && output.includes('false'),
+        hint: 'Compare the string to its reverse (case-insensitive)'
+      },
+      {
+        id: 'c7', title: 'Count Vowels', difficulty: 'Easy', solved: false,
+        desc: 'Write countVowels(str) that counts the number of vowels (a,e,i,o,u) in a string.',
+        starter: 'function countVowels(str) {\n  // Your code here\n}\n\nconsole.log(countVowels("hello")); // 2\nconsole.log(countVowels("aeiou")); // 5\nconsole.log(countVowels("xyz")); // 0',
+        test: (output) => {
+          const lines = output.trim().split('\n');
+          return lines[0].trim() === '2' && lines[1].trim() === '5' && lines[2].trim() === '0';
+        },
+        hint: 'Use a regex match: /[aeiou]/gi'
+      },
+      {
+        id: 'c8', title: 'Find Duplicates', difficulty: 'Medium', solved: false,
+        desc: 'Write findDuplicates(arr) that returns an array of duplicate values.',
+        starter: 'function findDuplicates(arr) {\n  // Your code here\n}\n\nconsole.log(findDuplicates([1,2,3,2,4,3])); // [2,3]\nconsole.log(findDuplicates([1,2,3])); // []',
+        test: (output) => output.includes('2') && output.includes('3') && output.includes('[]'),
+        hint: 'Use a Set or frequency map to track seen values'
+      },
+      {
+        id: 'c9', title: 'Flatten Array', difficulty: 'Hard', solved: false,
+        desc: 'Write flatten(arr) that flattens a nested array to one level deep.',
+        starter: 'function flatten(arr) {\n  // Your code here\n}\n\nconsole.log(flatten([1,[2,3],[4,[5,6]]])); // [1,2,3,4,[5,6]]\nconsole.log(flatten([[1],[2],[3]])); // [1,2,3]',
+        test: (output) => output.includes('1,2,3,4') && output.includes('1,2,3'),
+        hint: 'Use Array.flat(1) or a single-level reduce with spread'
+      },
+      {
+        id: 'c10', title: 'Binary Search', difficulty: 'Hard', solved: false,
+        desc: 'Implement binarySearch(arr, target) on a sorted array. Return index or -1 if not found.',
+        starter: 'function binarySearch(arr, target) {\n  // Your code here\n}\n\nconsole.log(binarySearch([1,3,5,7,9,11], 7)); // 3\nconsole.log(binarySearch([1,3,5,7,9], 6)); // -1',
+        test: (output) => output.includes('3') && output.includes('-1'),
+        hint: 'Use low/high pointers. mid = Math.floor((low+high)/2)'
+      },
+    ];
+
+    let currentChallenge = null;
+    const solvedSet = new Set(JSON.parse(localStorage.getItem('lms_solved') || '[]'));
+    CHALLENGES.forEach(c => { if (solvedSet.has(c.id)) c.solved = true; });
+
+    function renderChallenges() {
+      document.getElementById('challengeList').innerHTML = CHALLENGES.map(c => `
+        <div class="challenge-item ${currentChallenge?.id === c.id ? 'active' : ''} ${c.solved ? 'solved' : ''}" onclick="loadChallenge('${c.id}')">
+          ${c.solved ? '✅' : '○'} ${c.title}
+          <div style="font-size:0.72rem;color:var(--text-muted);">${c.difficulty}</div>
+        </div>
+      `).join('');
+    }
+
+    window.loadChallenge = (id) => {
+      currentChallenge = CHALLENGES.find(c => c.id === id);
+      if (!currentChallenge) return;
+      document.getElementById('codeEditor').value = currentChallenge.starter;
+      const desc = document.getElementById('challengeDesc');
+      desc.style.display = 'block';
+      desc.innerHTML = `<strong>${currentChallenge.title}</strong> — <span style="color:var(--text-muted);">${currentChallenge.difficulty}</span><br><pre style="margin-top:8px;white-space:pre-wrap;font-size:0.85rem;">${currentChallenge.desc}</pre>`;
+      document.getElementById('testResult').innerHTML = '';
+      document.getElementById('consoleOutput').innerHTML = '<div style="color:#444;">// Run your code to see output...</div>';
+      renderChallenges();
+    };
+
+    window.runCode = () => {
+      const code = document.getElementById('codeEditor').value;
+      const output = document.getElementById('consoleOutput');
+      const lines = [];
+
+      const fakeConsole = {
+        log: (...args) => lines.push({ type: 'log', text: args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ') }),
+        error: (...args) => lines.push({ type: 'err', text: args.join(' ') }),
+        warn: (...args) => lines.push({ type: 'log', text: '⚠️ ' + args.join(' ') }),
+      };
+
+      try {
+        const fn = new Function('console', code);
+        fn(fakeConsole);
+      } catch (e) {
+        lines.push({ type: 'err', text: e.toString() });
+      }
+
+      const outputText = lines.map(l => l.text).join('\n');
+      output.innerHTML = lines.length ? lines.map(l =>
+        `<div class="console-line-${l.type === 'err' ? 'err' : 'log'}">${escapeHtml(l.text)}</div>`
+      ).join('') : '<div style="color:#444;">// No output</div>';
+
+      // Test challenge
+      if (currentChallenge) {
+        let passed = false;
+        try { passed = currentChallenge.test(outputText); } catch {}
+        const res = document.getElementById('testResult');
+        if (passed) {
+          res.innerHTML = '<span class="text-success font-bold">✅ Tests Passed!</span>';
+          if (!currentChallenge.solved) {
+            currentChallenge.solved = true;
+            solvedSet.add(currentChallenge.id);
+            localStorage.setItem('lms_solved', JSON.stringify([...solvedSet]));
+            showToast('Challenge solved! 🎉', 'success');
+            renderChallenges();
+          }
+        } else {
+          res.innerHTML = `<span class="text-danger">❌ Tests failed. Hint: ${currentChallenge.hint}</span>`;
+        }
+      }
+    };
+
+    window.clearConsole = () => {
+      document.getElementById('consoleOutput').innerHTML = '<div style="color:#444;">// Console cleared...</div>';
+      document.getElementById('testResult').innerHTML = '';
+    };
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Ctrl+Enter shortcut
+    document.getElementById('codeEditor').addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCode(); }
+    });
+
+    renderChallenges();
+    // Load first challenge by default
+    loadChallenge('c1');
+  </script>
+</body>
+</html>

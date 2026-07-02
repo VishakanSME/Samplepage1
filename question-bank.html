@@ -1,20 +1,154 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Question Bank - Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Question Bank — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="page-wrapper">
     <div class="container">
-        <h1>Question Bank</h1>
-        <p>Browse questions by category:</p>
-        <button class="btn">Aptitude</button>
-        <button class="btn">Logical Reasoning</button>
-        <button class="btn">Verbal Ability</button>
-        <a href="dashboard.html" class="btn">Back to Dashboard</a>
+      <div class="page-header flex-between" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="page-title">🗃️ Question Bank</h1>
+          <p class="page-subtitle">Browse all questions by category and difficulty</p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <a href="quiz.html" class="btn btn-primary btn-sm">▶ Start Quiz</a>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="card mb-20">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+          <div class="form-group" style="margin:0;min-width:180px;">
+            <label class="form-label">Category</label>
+            <select class="form-control" id="filterCat" onchange="applyFilters()">
+              <option value="">All Categories</option>
+              <option value="aptitude">Aptitude</option>
+              <option value="logic">Logic</option>
+              <option value="verbal">Verbal</option>
+              <option value="math">Math</option>
+              <option value="cs">Computer Science</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;min-width:160px;">
+            <label class="form-label">Difficulty</label>
+            <select class="form-control" id="filterDiff" onchange="applyFilters()">
+              <option value="">All Levels</option>
+              <option value="1">⭐ Easy (1)</option>
+              <option value="2">⭐⭐ Easy-Med (2)</option>
+              <option value="3">⭐⭐⭐ Medium (3)</option>
+              <option value="4">⭐⭐⭐⭐ Hard (4)</option>
+              <option value="5">⭐⭐⭐⭐⭐ Expert (5)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;flex:1;min-width:200px;">
+            <label class="form-label">Search</label>
+            <input class="form-control" id="filterSearch" placeholder="Search question text..." oninput="applyFilters()">
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;font-size:0.85rem;color:var(--text-muted);">
+            Showing <strong id="countDisplay">0</strong> questions
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats row -->
+      <div class="stat-row mb-24" id="bankStats"></div>
+
+      <!-- Questions list -->
+      <div id="questionList"></div>
+
+      <!-- Pagination -->
+      <div id="pagination" style="display:flex;gap:8px;justify-content:center;margin-top:20px;flex-wrap:wrap;"></div>
     </div>
-    <script src="script.js"></script>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav } from './js/nav.js';
+    import { getAll, query } from './js/db.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('question-bank.html');
+
+    let allQuestions = [], filtered = [], page = 0;
+    const PAGE_SIZE = 20;
+
+    allQuestions = await getAll('questions');
+
+    // Stats
+    const CATS = ['aptitude','logic','verbal','math','cs'];
+    document.getElementById('bankStats').innerHTML = [
+      { icon:'🗃️', val: allQuestions.length, label:'Total Questions' },
+      ...CATS.map(c => ({ icon:'📂', val: allQuestions.filter(q=>q.category===c).length, label: c.charAt(0).toUpperCase()+c.slice(1) }))
+    ].map(s => `<div class="stat-card"><span class="stat-icon">${s.icon}</span><div class="stat-value">${s.val}</div><div class="stat-label">${s.label}</div></div>`).join('');
+
+    window.applyFilters = () => {
+      const cat = document.getElementById('filterCat').value;
+      const diff = document.getElementById('filterDiff').value;
+      const txt = document.getElementById('filterSearch').value.toLowerCase();
+      filtered = allQuestions.filter(q =>
+        (!cat || q.category === cat) &&
+        (!diff || q.difficulty == diff) &&
+        (!txt || q.text.toLowerCase().includes(txt) || (q.tags||[]).some(t => t.includes(txt)))
+      );
+      page = 0;
+      document.getElementById('countDisplay').textContent = filtered.length;
+      renderPage();
+      renderPagination();
+    };
+
+    function renderPage() {
+      const start = page * PAGE_SIZE;
+      const slice = filtered.slice(start, start + PAGE_SIZE);
+      if (!slice.length) {
+        document.getElementById('questionList').innerHTML = '<div class="no-data">No questions match your filters.</div>';
+        return;
+      }
+      document.getElementById('questionList').innerHTML = slice.map((q, i) => `
+        <div class="card mb-12" style="padding:16px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+            <div style="display:flex;gap:6px;">
+              <span class="tag">${q.category}</span>
+              ${(q.tags||[]).slice(0,3).map(t=>`<span class="tag" style="background:var(--surface2);color:var(--text-muted);">${t}</span>`).join('')}
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;font-size:0.8rem;">
+              <span style="color:${q.difficulty<=2?'var(--success)':q.difficulty===3?'var(--warning)':'var(--danger)'};">${'⭐'.repeat(q.difficulty)}</span>
+              <span style="color:var(--text-muted);">Q${start+i+1}</span>
+            </div>
+          </div>
+          <div style="font-weight:600;margin-bottom:12px;line-height:1.5;">${q.text}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.85rem;">
+            ${q.options.map((opt, oi) => `
+              <div style="padding:8px 12px;border-radius:var(--radius-sm);border:1.5px solid ${oi===q.answer?'var(--success)':'var(--border)'};background:${oi===q.answer?'var(--success)11':'var(--surface2)'};color:${oi===q.answer?'var(--success)':'var(--text)'};">
+                <strong>${String.fromCharCode(65+oi)}.</strong> ${opt} ${oi===q.answer?'✓':''}
+              </div>
+            `).join('')}
+          </div>
+          ${q.explanation ? `<div style="margin-top:12px;padding:10px;background:var(--primary)11;border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted);border-left:3px solid var(--primary);">💡 ${q.explanation}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderPagination() {
+      const pages = Math.ceil(filtered.length / PAGE_SIZE);
+      const pag = document.getElementById('pagination');
+      if (pages <= 1) { pag.innerHTML = ''; return; }
+      pag.innerHTML = Array.from({length:pages}, (_,i) => `
+        <button class="btn ${i===page?'btn-primary':'btn-ghost'} btn-sm" onclick="goPage(${i})">${i+1}</button>
+      `).join('');
+    }
+
+    window.goPage = (p) => { page = p; renderPage(); renderPagination(); window.scrollTo(0,0); };
+
+    // Initial render
+    filtered = allQuestions;
+    document.getElementById('countDisplay').textContent = filtered.length;
+    renderPage();
+    renderPagination();
+  </script>
 </body>
 </html>

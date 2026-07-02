@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container">
+      <!-- Setup Screen -->
+      <div id="setupScreen">
+        <div class="page-header text-center">
+          <h1 class="page-title">🎯 Take a Quiz</h1>
+          <p class="page-subtitle">Test your knowledge and earn XP</p>
+        </div>
+        <div class="container-narrow" style="margin-top:0;">
+          <div class="card">
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select class="form-control" id="quizCategory">
+                <option value="all">All Categories</option>
+                <option value="aptitude">Aptitude</option>
+                <option value="logic">Logical Reasoning</option>
+                <option value="verbal">Verbal Ability</option>
+                <option value="math">Mathematics</option>
+                <option value="cs">Computer Science</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Difficulty</label>
+              <select class="form-control" id="quizDifficulty">
+                <option value="">Any Difficulty</option>
+                <option value="1">Easy (Level 1-2)</option>
+                <option value="3">Medium (Level 3)</option>
+                <option value="5">Hard (Level 4-5)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Number of Questions</label>
+              <select class="form-control" id="quizCount">
+                <option value="5">5 questions (quick)</option>
+                <option value="10" selected>10 questions</option>
+                <option value="15">15 questions</option>
+                <option value="20">20 questions (full test)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Time Limit</label>
+              <select class="form-control" id="quizTime">
+                <option value="0">No limit</option>
+                <option value="60">1 minute (speed test)</option>
+                <option value="300" selected>5 minutes</option>
+                <option value="600">10 minutes</option>
+                <option value="1200">20 minutes</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-block btn-lg" id="startQuizBtn">Start Quiz →</button>
+          </div>
+
+          <div class="card mt-16" style="font-size:0.88rem; color:var(--text-muted);">
+            <strong style="color:var(--text);">How it works:</strong>
+            <ul style="margin-top:8px; padding-left:16px; line-height:2;">
+              <li>Each correct answer earns XP</li>
+              <li>Perfect score earns bonus XP 🌟</li>
+              <li>Use hints for help (costs 10 XP)</li>
+              <li>Explanations shown after each answer</li>
+              <li>Error analysis shown at the end</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiz Screen -->
+      <div id="quizScreen" style="display:none;">
+        <div class="quiz-container">
+          <div class="quiz-header">
+            <div class="timer-display" id="timerDisplay" style="display:none;">⏱ <span id="timerText">5:00</span></div>
+            <div class="progress-indicator">Question <span id="qNum">1</span> of <span id="qTotal">10</span></div>
+            <button class="btn btn-ghost btn-sm" id="exitQuizBtn">✕ Exit</button>
+          </div>
+          <div class="timer-bar" id="timerBarWrap" style="display:none;">
+            <div class="timer-bar-fill" id="timerBarFill"></div>
+          </div>
+          <div class="question-card" id="questionCard">
+            <div class="question-number" id="questionNumber">Question 1</div>
+            <div class="question-text" id="questionText"></div>
+            <div class="options-grid" id="optionsGrid"></div>
+            <div class="hint-box" id="hintBox" style="display:none;"></div>
+            <div class="explanation-box" id="explanationBox" style="display:none;"></div>
+          </div>
+          <div class="quiz-actions">
+            <button class="hint-btn" id="hintBtn">💡 Hint (−10 XP)</button>
+            <button class="btn btn-primary" id="nextBtn" disabled>Next →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result Screen -->
+      <div id="resultScreen" style="display:none;">
+        <div class="quiz-container">
+          <div class="card result-screen animate-fade-in">
+            <div class="result-score" id="resultScore">8/10</div>
+            <div class="result-label" id="resultLabel">Great job!</div>
+            <div class="result-breakdown">
+              <div class="result-stat">
+                <div class="result-stat-value" id="resAccuracy">80%</div>
+                <div class="result-stat-label">Accuracy</div>
+              </div>
+              <div class="result-stat">
+                <div class="result-stat-value" id="resTime">3:24</div>
+                <div class="result-stat-label">Time Taken</div>
+              </div>
+              <div class="result-stat">
+                <div class="result-stat-value" id="resXP">+100</div>
+                <div class="result-stat-label">XP Earned</div>
+              </div>
+            </div>
+            <div id="weakAreaResult" class="error-analysis" style="display:none;">
+              <strong style="font-size:0.9rem;">📈 Focus Areas (most errors):</strong>
+              <div id="weakCats" style="margin-top:8px;"></div>
+            </div>
+            <div style="display:flex;gap:12px;justify-content:center;margin-top:24px;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="tryAgainBtn">Try Again</button>
+              <a href="flashcards.html" class="btn btn-outline">Practice Flashcards</a>
+              <a href="dashboard.html" class="btn btn-ghost">Dashboard</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast, handleXPResult } from './js/nav.js';
+    import { getQuestions, submitQuizAttempt, formatTime, createTimer } from './js/quiz-engine.js';
+    import { getErrorAnalysis } from './js/quiz-engine.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('quiz.html');
+
+    let questions = [], answers = [], currentIdx = 0, selectedAnswer = null;
+    let timer = null, startTime = 0, hintUsed = false;
+    let totalTime = 0;
+
+    document.getElementById('startQuizBtn').addEventListener('click', startQuiz);
+    document.getElementById('nextBtn').addEventListener('click', nextQuestion);
+    document.getElementById('hintBtn').addEventListener('click', showHint);
+    document.getElementById('exitQuizBtn').addEventListener('click', () => { if (confirm('Exit quiz? Progress will be lost.')) { resetToSetup(); } });
+    document.getElementById('tryAgainBtn').addEventListener('click', resetToSetup);
+
+    function resetToSetup() {
+      document.getElementById('setupScreen').style.display = 'block';
+      document.getElementById('quizScreen').style.display = 'none';
+      document.getElementById('resultScreen').style.display = 'none';
+      if (timer) timer.stop();
+    }
+
+    async function startQuiz() {
+      const category = document.getElementById('quizCategory').value;
+      const difficulty = document.getElementById('quizDifficulty').value;
+      const count = parseInt(document.getElementById('quizCount').value);
+      totalTime = parseInt(document.getElementById('quizTime').value);
+
+      questions = await getQuestions(category, count, difficulty || null);
+      if (!questions.length) { showToast('No questions found for these filters. Try different options.', 'warning'); return; }
+
+      answers = new Array(questions.length).fill(null);
+      currentIdx = 0;
+      startTime = Date.now();
+
+      document.getElementById('setupScreen').style.display = 'none';
+      document.getElementById('quizScreen').style.display = 'block';
+      document.getElementById('qTotal').textContent = questions.length;
+
+      if (totalTime > 0) {
+        document.getElementById('timerDisplay').style.display = 'flex';
+        document.getElementById('timerBarWrap').style.display = 'block';
+        timer = createTimer(totalTime,
+          (rem) => {
+            document.getElementById('timerText').textContent = formatTime(rem);
+            const pct = (rem / totalTime) * 100;
+            const fill = document.getElementById('timerBarFill');
+            fill.style.width = pct + '%';
+            const urgent = rem <= 30;
+            fill.classList.toggle('urgent', urgent);
+            document.getElementById('timerDisplay').classList.toggle('urgent', urgent);
+          },
+          () => finishQuiz()
+        );
+        timer.start();
+      }
+
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const q = questions[currentIdx];
+      document.getElementById('qNum').textContent = currentIdx + 1;
+      document.getElementById('questionNumber').textContent = `Question ${currentIdx + 1} · ${q.category.toUpperCase()}`;
+      document.getElementById('questionText').textContent = q.text;
+      document.getElementById('hintBox').style.display = 'none';
+      document.getElementById('explanationBox').style.display = 'none';
+      document.getElementById('nextBtn').disabled = true;
+      document.getElementById('hintBtn').disabled = false;
+      hintUsed = false;
+      selectedAnswer = null;
+
+      const grid = document.getElementById('optionsGrid');
+      if (q.type === 'mcq') {
+        grid.innerHTML = q.options.map((opt, i) => `
+          <button class="option-btn" data-idx="${i}" onclick="selectOption(this, ${i})">${String.fromCharCode(65 + i)}. ${opt}</button>
+        `).join('');
+      } else {
+        grid.innerHTML = `<input class="form-control" id="fillAnswer" placeholder="Type your answer..." oninput="enableNext()">`;
+      }
+    }
+
+    window.selectOption = (btn, idx) => {
+      if (btn.disabled) return;
+      document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedAnswer = idx;
+      document.getElementById('nextBtn').disabled = false;
+    };
+
+    window.enableNext = () => {
+      document.getElementById('nextBtn').disabled = !document.getElementById('fillAnswer')?.value.trim();
+    };
+
+    function showHint() {
+      const q = questions[currentIdx];
+      const hint = q.options ? `This answer relates to: ${q.tags?.join(', ') || q.category}` : `Think about: ${q.tags?.join(', ') || q.category}`;
+      document.getElementById('hintBox').textContent = '💡 ' + hint;
+      document.getElementById('hintBox').style.display = 'block';
+      document.getElementById('hintBtn').disabled = true;
+      hintUsed = true;
+    }
+
+    function nextQuestion() {
+      const q = questions[currentIdx];
+      let ans = selectedAnswer;
+      if (q.type !== 'mcq') ans = document.getElementById('fillAnswer')?.value.trim();
+
+      answers[currentIdx] = ans;
+
+      // Show correct/wrong
+      if (q.type === 'mcq') {
+        document.querySelectorAll('.option-btn').forEach((btn, i) => {
+          btn.disabled = true;
+          if (i === q.answer) btn.classList.add('correct');
+          else if (i === ans && i !== q.answer) btn.classList.add('wrong');
+        });
+      }
+
+      if (q.explanation) {
+        document.getElementById('explanationBox').innerHTML = `<strong>Explanation:</strong> ${q.explanation}`;
+        document.getElementById('explanationBox').style.display = 'block';
+      }
+
+      document.getElementById('nextBtn').textContent = currentIdx < questions.length - 1 ? 'Next →' : 'Finish Quiz';
+      document.getElementById('nextBtn').onclick = () => {
+        if (currentIdx < questions.length - 1) {
+          currentIdx++;
+          document.getElementById('nextBtn').textContent = 'Next →';
+          document.getElementById('nextBtn').onclick = nextQuestion;
+          renderQuestion();
+        } else {
+          finishQuiz();
+        }
+      };
+    }
+
+    async function finishQuiz() {
+      if (timer) timer.stop();
+      const timeTaken = Math.round((Date.now() - startTime) / 1000);
+      const category = document.getElementById('quizCategory').value;
+      const result = await submitQuizAttempt(session.userId, category, questions, answers, timeTaken);
+
+      document.getElementById('quizScreen').style.display = 'none';
+      document.getElementById('resultScreen').style.display = 'block';
+
+      document.getElementById('resultScore').textContent = `${result.score}/${result.total}`;
+      document.getElementById('resAccuracy').textContent = `${result.accuracy}%`;
+      document.getElementById('resTime').textContent = formatTime(timeTaken);
+      document.getElementById('resXP').textContent = `+${result.xpResult?.leveled ? '🎉 Level Up!' : result.xpResult ? Math.round(result.xpResult.xp) : 0}`;
+
+      const label = result.accuracy >= 90 ? '🌟 Excellent!' : result.accuracy >= 70 ? '👍 Good job!' : result.accuracy >= 50 ? '🙂 Keep practicing!' : '📖 Need more study';
+      document.getElementById('resultLabel').textContent = label;
+
+      if (result.mistakes.length > 0) {
+        const catErrors = {};
+        result.mistakes.forEach(m => { catErrors[m.category] = (catErrors[m.category] || 0) + 1; });
+        const topErrors = Object.entries(catErrors).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        document.getElementById('weakAreaResult').style.display = 'block';
+        document.getElementById('weakCats').innerHTML = topErrors.map(([cat, n]) =>
+          `<span class="error-category-chip">${cat} (${n} errors)</span>`).join('');
+      }
+
+      await handleXPResult(result.xpResult);
+      if (result.xpResult) showToast(`+XP earned! ${result.score === result.total ? '🌟 Perfect score!' : ''}`, 'xp');
+    }
+  </script>
+</body>
+</html>

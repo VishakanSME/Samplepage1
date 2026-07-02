@@ -1,25 +1,245 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .dashboard-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .goal-ring-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    @media (max-width: 768px) { .dashboard-grid { grid-template-columns: 1fr; } }
+  </style>
 </head>
 <body>
+  <div class="page-wrapper">
     <div class="container">
-        <h1>Dashboard</h1>
-        <p>Welcome, <span id="user"></span>!</p>
-        <div class="button-container">
-            <a href="profile.html" class="btn">Profile</a>
-            <a href="mock-test.html" class="btn">Take a Mock Test</a>
-            <a href="question-bank.html" class="btn">Question Bank</a>
-            <a href="feedback.html" class="btn">Feedback & Support</a>
-            <a href="leaderboard.html" class="btn">Leaderboard</a>
-            <a href="admin.html" class="btn">Admin Dashboard</a>
+      <div class="page-header flex-between" style="flex-wrap:wrap; gap:12px;">
+        <div>
+          <h1 class="page-title" id="greeting">Good morning! 👋</h1>
+          <p class="page-subtitle" id="subGreeting">Ready to continue your learning journey?</p>
         </div>
-        <a href="index.html" class="btn">Logout</a>
+        <div class="streak-badge">
+          <span class="streak-flame">🔥</span>
+          <span id="streakCount">0</span>-day streak
+        </div>
+      </div>
+
+      <!-- XP Bar -->
+      <div class="card mb-24">
+        <div class="flex-between mb-16">
+          <div>
+            <span class="font-bold" id="levelDisplay">Level 1</span>
+            <span class="text-muted text-sm" id="levelName"> · Novice</span>
+          </div>
+          <span class="text-muted text-sm" id="xpDisplay">0 XP</span>
+        </div>
+        <div class="xp-bar-large">
+          <div class="xp-bar-fill-large" id="xpBar" style="width:0%"></div>
+        </div>
+        <div class="flex-between mt-8">
+          <span class="text-sm text-muted" id="xpToNext"></span>
+          <span class="text-sm text-muted" id="progressPct"></span>
+        </div>
+      </div>
+
+      <!-- Stats Row -->
+      <div class="stat-row mb-24">
+        <div class="stat-card">
+          <span class="stat-icon">🎯</span>
+          <div class="stat-value" id="statQuizzes">0</div>
+          <div class="stat-label">Quizzes Taken</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">🃏</span>
+          <div class="stat-value" id="statCards">0</div>
+          <div class="stat-label">Cards Reviewed</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">📚</span>
+          <div class="stat-value" id="statLessons">0</div>
+          <div class="stat-label">Lessons Done</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">🏆</span>
+          <div class="stat-value" id="statAch">0</div>
+          <div class="stat-label">Achievements</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">💯</span>
+          <div class="stat-value" id="statAccuracy">—</div>
+          <div class="stat-label">Avg. Accuracy</div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div>
+          <!-- Quick Links -->
+          <div class="card mb-20">
+            <div class="card-header"><h2 class="card-title">Quick Access</h2></div>
+            <div class="quick-links">
+              <a href="courses.html" class="quick-link-card"><span class="quick-link-icon">📚</span><span class="quick-link-label">Courses</span></a>
+              <a href="quiz.html" class="quick-link-card"><span class="quick-link-icon">🎯</span><span class="quick-link-label">Take Quiz</span></a>
+              <a href="flashcards.html" class="quick-link-card"><span class="quick-link-icon">🃏</span><span class="quick-link-label">Flashcards</span></a>
+              <a href="battle.html" class="quick-link-card"><span class="quick-link-icon">⚔️</span><span class="quick-link-label">Battle</span></a>
+              <a href="leaderboard.html" class="quick-link-card"><span class="quick-link-icon">🏆</span><span class="quick-link-label">Leaderboard</span></a>
+              <a href="analytics.html" class="quick-link-card"><span class="quick-link-icon">📊</span><span class="quick-link-label">Analytics</span></a>
+              <a href="knowledge-map.html" class="quick-link-card"><span class="quick-link-icon">🗺️</span><span class="quick-link-label">Mind Map</span></a>
+              <a href="code-playground.html" class="quick-link-card"><span class="quick-link-icon">💻</span><span class="quick-link-label">Code Lab</span></a>
+            </div>
+          </div>
+
+          <!-- Recent Activity -->
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Recent Activity</h2></div>
+            <div class="activity-feed" id="activityFeed">
+              <div class="no-data">No activity yet. Take a quiz or complete a lesson!</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <!-- Daily Goal -->
+          <div class="card mb-20">
+            <div class="card-header"><h2 class="card-title">Daily Goal</h2></div>
+            <div class="goal-ring-wrap">
+              <canvas id="goalCanvas" width="100" height="100"></canvas>
+              <div class="text-center">
+                <div class="font-bold" id="goalText">0 / 30 min</div>
+                <div class="text-sm text-muted" id="goalStatus">Keep going!</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Weak Areas -->
+          <div class="card mb-20">
+            <div class="card-header"><h2 class="card-title">Focus Areas</h2></div>
+            <div id="weakAreas"><div class="no-data text-sm">Complete quizzes to see personalized recommendations.</div></div>
+          </div>
+
+          <!-- Due Flashcards -->
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Due for Review</h2></div>
+            <div id="dueCards">
+              <div class="no-data text-sm">No cards due.</div>
+            </div>
+            <a href="flashcards.html" class="btn btn-outline btn-sm btn-block mt-16" id="reviewBtn" style="display:none;">Review Now</a>
+          </div>
+        </div>
+      </div>
     </div>
-    <script src="script.js"></script>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getFullUser } from './js/auth.js';
+    import { initNav, showToast, handleXPResult } from './js/nav.js';
+    import { levelFromXP, levelProgress, xpToNextLevel, LEVEL_NAMES } from './js/xp.js';
+    import { query, getAll } from './js/db.js';
+    import { getDueCards } from './js/srs.js';
+    import { getErrorAnalysis } from './js/quiz-engine.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+
+    await initNav('dashboard.html');
+
+    const user = await getFullUser(session.userId);
+    if (!user) { window.location.href = 'login.html'; }
+
+    // Greeting
+    const hour = new Date().getHours();
+    const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    document.getElementById('greeting').textContent = `${greet}, ${user.username}! 👋`;
+    document.getElementById('streakCount').textContent = user.streak || 0;
+
+    // XP display
+    const level = levelFromXP(user.xp);
+    const prog = levelProgress(user.xp);
+    const toNext = xpToNextLevel(user.xp);
+    const levelName = LEVEL_NAMES[level] || 'Legend';
+    document.getElementById('levelDisplay').textContent = `Level ${level}`;
+    document.getElementById('levelName').textContent = ` · ${levelName}`;
+    document.getElementById('xpDisplay').textContent = `${user.xp.toLocaleString()} XP`;
+    document.getElementById('xpToNext').textContent = toNext > 0 ? `${toNext} XP to next level` : 'Max level!';
+    document.getElementById('progressPct').textContent = `${prog}%`;
+    setTimeout(() => { document.getElementById('xpBar').style.width = `${prog}%`; }, 200);
+
+    // Stats
+    const attempts = await query('quizAttempts', 'userId', session.userId);
+    const cards = await query('flashcards', 'userId', session.userId);
+    const cardReviews = cards.reduce((s, c) => s + (c.history?.length || 0), 0);
+    const accuracy = attempts.length ? Math.round(attempts.reduce((s, a) => s + (a.score / a.total) * 100, 0) / attempts.length) : null;
+
+    document.getElementById('statQuizzes').textContent = attempts.length;
+    document.getElementById('statCards').textContent = cardReviews;
+    document.getElementById('statLessons').textContent = (user.completedLessons || []).length;
+    document.getElementById('statAch').textContent = (user.achievements || []).length;
+    document.getElementById('statAccuracy').textContent = accuracy !== null ? `${accuracy}%` : '—';
+
+    // Activity feed
+    const feed = document.getElementById('activityFeed');
+    const activities = [];
+    attempts.slice(-5).reverse().forEach(a => {
+      activities.push({ icon: '🎯', text: `Quiz: ${a.category} — ${a.score}/${a.total} (${a.accuracy}%)`, time: a.date });
+    });
+    if (activities.length) {
+      feed.innerHTML = activities.map(a => `
+        <div class="activity-item animate-fade-in">
+          <span class="activity-icon">${a.icon}</span>
+          <span>${a.text}</span>
+          <span class="activity-time">${timeAgo(a.time)}</span>
+        </div>
+      `).join('');
+    }
+
+    // Due flashcards
+    const due = await getDueCards(session.userId, 5);
+    if (due.length) {
+      document.getElementById('dueCards').innerHTML = `<div class="text-sm"><strong>${due.length}</strong> card${due.length > 1 ? 's' : ''} due for review</div>`;
+      document.getElementById('reviewBtn').style.display = 'block';
+    }
+
+    // Weak areas
+    const { weakCategories } = await getErrorAnalysis(session.userId);
+    if (weakCategories.length) {
+      document.getElementById('weakAreas').innerHTML = weakCategories.map(w => `
+        <div class="flex-between mb-8 text-sm">
+          <span class="error-category-chip">${w.category}</span>
+          <span class="text-muted">${w.errorCount} errors</span>
+        </div>
+      `).join('');
+    }
+
+    // Daily goal ring
+    const settings = await (async () => { try { return await (await import('./js/db.js')).get('userSettings', session.userId) || {}; } catch { return {}; } })();
+    const goalMin = settings.dailyGoalMinutes || 30;
+    const studyToday = 0; // Would track from studySessions
+    drawGoalRing(studyToday, goalMin);
+
+    function drawGoalRing(current, goal) {
+      const canvas = document.getElementById('goalCanvas');
+      const ctx = canvas.getContext('2d');
+      const cx = 50, cy = 50, r = 38, lw = 8;
+      const pct = Math.min(current / goal, 1);
+      ctx.clearRect(0, 0, 100, 100);
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--border').trim();
+      ctx.lineWidth = lw; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      if (pct > 0) {
+        ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--success').trim();
+        ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2); ctx.stroke();
+      }
+      document.getElementById('goalText').textContent = `${current} / ${goal} min`;
+      document.getElementById('goalStatus').textContent = pct >= 1 ? '🎉 Goal reached!' : pct > 0.5 ? 'Almost there!' : 'Keep going!';
+    }
+
+    function timeAgo(ts) {
+      const diff = Date.now() - ts;
+      if (diff < 60000) return 'Just now';
+      if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
+      if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
+      return `${Math.floor(diff / 86400000)}d ago`;
+    }
+  </script>
 </body>
 </html>

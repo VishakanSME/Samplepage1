@@ -1,20 +1,554 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .admin-tabs { display:flex;gap:4px;margin-bottom:20px;border-bottom:2px solid var(--border);padding-bottom:0; }
+    .admin-tab { padding:10px 20px;cursor:pointer;font-weight:600;font-size:0.88rem;border-radius:var(--radius-sm) var(--radius-sm) 0 0;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all 0.2s;color:var(--text-muted); }
+    .admin-tab.active { color:var(--primary);border-bottom-color:var(--primary);background:var(--surface2); }
+    .admin-tab:hover:not(.active) { background:var(--surface2); }
+    .admin-section { display:none; }
+    .admin-section.active { display:block; }
+    .badge-role-admin { background:var(--danger)22;color:var(--danger);border:1px solid var(--danger)44; }
+    .badge-role-instructor { background:var(--primary)22;color:var(--primary);border:1px solid var(--primary)44; }
+    .badge-role-student { background:var(--border);color:var(--text-muted); }
+    .badge-role { padding:2px 8px;border-radius:99px;font-size:0.72rem;font-weight:700; }
+    .q-form-wrap { background:var(--surface2);border-radius:var(--radius-sm);padding:16px;margin-bottom:16px; }
+    .option-input-row { display:flex;gap:8px;align-items:center;margin-bottom:8px; }
+    .option-input-row input[type=radio] { flex-shrink:0; }
+    .stat-mini { text-align:center;padding:12px;background:var(--surface2);border-radius:var(--radius-sm); }
+    .stat-mini .val { font-size:1.6rem;font-weight:800;color:var(--primary); }
+    .stat-mini .lbl { font-size:0.78rem;color:var(--text-muted);margin-top:2px; }
+  </style>
 </head>
 <body>
+  <div class="page-wrapper">
     <div class="container">
-        <h1>Admin Dashboard</h1>
-        <p>Manage the platform:</p>
-        <button class="btn">Manage Users</button>
-        <button class="btn">Manage Questions</button>
-        <button class="btn">View Analytics</button>
-        <a href="dashboard.html" class="btn">Back to Dashboard</a>
+      <div class="page-header flex-between" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="page-title">🛡️ Admin Panel</h1>
+          <p class="page-subtitle">Manage users, content, and platform analytics</p>
+        </div>
+        <div id="adminBadge" class="tag" style="background:var(--danger)22;color:var(--danger);border:1px solid var(--danger)44;"></div>
+      </div>
+
+      <!-- Site-wide stat strip -->
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px;" id="adminStats"></div>
+
+      <div class="admin-tabs">
+        <div class="admin-tab active" onclick="switchTab('users')">👥 Users</div>
+        <div class="admin-tab" onclick="switchTab('questions')">❓ Questions</div>
+        <div class="admin-tab" onclick="switchTab('courses')">📚 Courses</div>
+        <div class="admin-tab" onclick="switchTab('analytics')">📊 Analytics</div>
+      </div>
+
+      <!-- ======================== USERS TAB ======================== -->
+      <div class="admin-section active" id="tab-users">
+        <div class="card mb-16">
+          <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+            <input class="form-control" id="userSearch" placeholder="Search users..." style="max-width:260px;" oninput="filterUsers()">
+            <select class="form-control" id="userRoleFilter" style="max-width:160px;" onchange="filterUsers()">
+              <option value="">All Roles</option>
+              <option value="student">Student</option>
+              <option value="instructor">Instructor</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead><tr><th>User</th><th>Email</th><th>Role</th><th>XP</th><th>Streak</th><th>Joined</th><th>Actions</th></tr></thead>
+              <tbody id="userTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== QUESTIONS TAB ======================== -->
+      <div class="admin-section" id="tab-questions">
+        <!-- Add/Edit form -->
+        <div class="card mb-16">
+          <div class="card-header">
+            <h2 class="card-title" id="qFormTitle">Add New Question</h2>
+          </div>
+          <div class="q-form-wrap">
+            <input type="hidden" id="qId">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Category</label>
+                <select class="form-control" id="qCategory">
+                  <option value="aptitude">Aptitude</option>
+                  <option value="logic">Logic</option>
+                  <option value="verbal">Verbal</option>
+                  <option value="math">Math</option>
+                  <option value="cs">Computer Science</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Difficulty (1-5)</label>
+                <input class="form-control" type="number" id="qDifficulty" min="1" max="5" value="2">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Question Text</label>
+              <textarea class="form-control" id="qText" rows="2" placeholder="Enter question..."></textarea>
+            </div>
+            <div style="margin-bottom:8px;font-weight:600;font-size:0.85rem;">Options (select correct answer):</div>
+            <div id="optionInputs"></div>
+            <div class="form-group">
+              <label class="form-label">Explanation</label>
+              <input class="form-control" id="qExplanation" placeholder="Why is this the correct answer?">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tags (comma-separated)</label>
+              <input class="form-control" id="qTags" placeholder="e.g. percentage, ratio, basics">
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-primary" onclick="saveQuestion()">💾 Save Question</button>
+              <button class="btn btn-ghost" onclick="resetQForm()">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Questions list -->
+        <div class="card">
+          <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+            <select class="form-control" id="qFilterCat" style="max-width:160px;" onchange="filterQuestions()">
+              <option value="">All Categories</option>
+              <option value="aptitude">Aptitude</option>
+              <option value="logic">Logic</option>
+              <option value="verbal">Verbal</option>
+              <option value="math">Math</option>
+              <option value="cs">Computer Science</option>
+            </select>
+            <input class="form-control" id="qSearchText" placeholder="Search questions..." style="max-width:260px;" oninput="filterQuestions()">
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Category</th><th>Diff</th><th>Question</th><th>Actions</th></tr></thead>
+              <tbody id="qTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== COURSES TAB ======================== -->
+      <div class="admin-section" id="tab-courses">
+        <div class="card mb-16">
+          <div class="card-header">
+            <h2 class="card-title">Add / Edit Course</h2>
+          </div>
+          <div class="q-form-wrap">
+            <input type="hidden" id="cId">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Title</label>
+                <input class="form-control" id="cTitle" placeholder="Course title">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Category</label>
+                <select class="form-control" id="cCategory">
+                  <option value="aptitude">Aptitude</option>
+                  <option value="logic">Logic</option>
+                  <option value="verbal">Verbal</option>
+                  <option value="math">Math</option>
+                  <option value="cs">Computer Science</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Instructor</label>
+                <input class="form-control" id="cInstructor" placeholder="Instructor name">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Difficulty</label>
+                <select class="form-control" id="cDifficulty">
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group" style="margin-top:12px;">
+              <label class="form-label">Description</label>
+              <textarea class="form-control" id="cDesc" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tags (comma-separated)</label>
+              <input class="form-control" id="cTags">
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-primary" onclick="saveCourse()">💾 Save Course</button>
+              <button class="btn btn-ghost" onclick="resetCForm()">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead><tr><th>Title</th><th>Category</th><th>Difficulty</th><th>Enrolled</th><th>Actions</th></tr></thead>
+              <tbody id="courseTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== ANALYTICS TAB ======================== -->
+      <div class="admin-section" id="tab-analytics">
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Quizzes by Category</h2></div>
+            <canvas id="adminCatChart" height="180"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">User Registrations (Last 7 Days)</h2></div>
+            <canvas id="adminRegChart" height="180"></canvas>
+          </div>
+        </div>
+        <div class="card mt-20">
+          <div class="card-header"><h2 class="card-title">Top 10 Users by XP</h2></div>
+          <table class="data-table" id="adminTopUsers">
+            <thead><tr><th>Rank</th><th>Username</th><th>Role</th><th>XP</th><th>Level</th><th>Quizzes</th></tr></thead>
+            <tbody id="adminTopBody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
-    <script src="script.js"></script>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast } from './js/nav.js';
+    import { getAll, put, del, query } from './js/db.js';
+    import { levelFromXP } from './js/xp.js';
+    import { getCSSVar } from './js/themes.js';
+
+    const session = requireAuth('admin');
+    if (!session) throw new Error('Not authenticated or not admin');
+    await initNav('admin.html');
+
+    document.getElementById('adminBadge').textContent = `Logged in as ${session.username} · Admin`;
+
+    let allUsers = [], allQuestions = [], allCourses = [], allAttempts = [];
+
+    async function loadAll() {
+      [allUsers, allQuestions, allCourses, allAttempts] = await Promise.all([
+        getAll('users'), getAll('questions'), getAll('courses'), getAll('quizAttempts')
+      ]);
+    }
+
+    // =========== STATS STRIP ===========
+    function renderStats() {
+      const totalXP = allUsers.reduce((a, u) => a + (u.xp || 0), 0);
+      const avgAccuracy = allAttempts.length ? Math.round(allAttempts.reduce((a, q) => a + q.accuracy, 0) / allAttempts.length) : 0;
+      document.getElementById('adminStats').innerHTML = `
+        <div class="stat-mini"><div class="val">${allUsers.length}</div><div class="lbl">Users</div></div>
+        <div class="stat-mini"><div class="val">${allQuestions.length}</div><div class="lbl">Questions</div></div>
+        <div class="stat-mini"><div class="val">${allCourses.length}</div><div class="lbl">Courses</div></div>
+        <div class="stat-mini"><div class="val">${allAttempts.length}</div><div class="lbl">Quiz Attempts</div></div>
+        <div class="stat-mini"><div class="val">${avgAccuracy}%</div><div class="lbl">Avg Accuracy</div></div>
+      `;
+    }
+
+    // =========== USERS ===========
+    function renderUsers(users) {
+      document.getElementById('userTableBody').innerHTML = users.map(u => `
+        <tr>
+          <td><strong>${u.username}</strong></td>
+          <td style="color:var(--text-muted);font-size:0.82rem;">${u.email}</td>
+          <td><span class="badge-role badge-role-${u.role}">${u.role}</span></td>
+          <td>${(u.xp||0).toLocaleString()}</td>
+          <td>${u.streak||0} 🔥</td>
+          <td style="font-size:0.8rem;">${new Date(u.joinDate||Date.now()).toLocaleDateString()}</td>
+          <td>
+            ${u.id !== session.userId ? `
+              <select onchange="changeUserRole('${u.id}', this.value)" style="font-size:0.78rem;padding:2px 6px;border:1px solid var(--border);border-radius:4px;background:var(--surface2);color:var(--text);margin-right:4px;">
+                <option value="student" ${u.role==='student'?'selected':''}>Student</option>
+                <option value="instructor" ${u.role==='instructor'?'selected':''}>Instructor</option>
+                <option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>
+              </select>
+              <button class="btn btn-danger btn-sm" onclick="banUser('${u.id}')">Ban</button>
+            ` : '<span style="font-size:0.75rem;color:var(--text-muted);">(you)</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.filterUsers = () => {
+      const q = document.getElementById('userSearch').value.toLowerCase();
+      const role = document.getElementById('userRoleFilter').value;
+      renderUsers(allUsers.filter(u =>
+        (!q || u.username.includes(q) || u.email.includes(q)) &&
+        (!role || u.role === role)
+      ));
+    };
+
+    window.changeUserRole = async (userId, newRole) => {
+      const user = allUsers.find(u => u.id === userId);
+      if (!user) return;
+      user.role = newRole;
+      await put('users', user);
+      showToast(`${user.username} is now ${newRole}`, 'success');
+    };
+
+    window.banUser = async (userId) => {
+      if (!confirm('Permanently delete this user and their data?')) return;
+      await del('users', userId);
+      allUsers = allUsers.filter(u => u.id !== userId);
+      renderUsers(allUsers);
+      renderStats();
+      showToast('User removed.', 'success');
+    };
+
+    // =========== QUESTIONS ===========
+    function buildOptionInputs(opts = ['', '', '', ''], correct = 0) {
+      document.getElementById('optionInputs').innerHTML = opts.map((o, i) => `
+        <div class="option-input-row">
+          <input type="radio" name="correctOpt" value="${i}" ${i === correct ? 'checked' : ''}>
+          <input class="form-control" id="opt${i}" value="${o}" placeholder="Option ${String.fromCharCode(65+i)}">
+        </div>
+      `).join('');
+    }
+
+    function renderQuestions(questions) {
+      document.getElementById('qTableBody').innerHTML = questions.map((q, idx) => `
+        <tr>
+          <td style="color:var(--text-muted);font-size:0.8rem;">${idx+1}</td>
+          <td><span class="tag">${q.category}</span></td>
+          <td style="text-align:center;">${q.difficulty}</td>
+          <td style="font-size:0.85rem;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${q.text}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="editQuestion('${q.id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteQuestion('${q.id}')">Del</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.filterQuestions = () => {
+      const cat = document.getElementById('qFilterCat').value;
+      const txt = document.getElementById('qSearchText').value.toLowerCase();
+      renderQuestions(allQuestions.filter(q =>
+        (!cat || q.category === cat) &&
+        (!txt || q.text.toLowerCase().includes(txt))
+      ));
+    };
+
+    window.resetQForm = () => {
+      document.getElementById('qId').value = '';
+      document.getElementById('qFormTitle').textContent = 'Add New Question';
+      document.getElementById('qText').value = '';
+      document.getElementById('qCategory').value = 'aptitude';
+      document.getElementById('qDifficulty').value = '2';
+      document.getElementById('qExplanation').value = '';
+      document.getElementById('qTags').value = '';
+      buildOptionInputs();
+    };
+
+    window.editQuestion = (id) => {
+      const q = allQuestions.find(x => x.id === id);
+      if (!q) return;
+      document.getElementById('qId').value = q.id;
+      document.getElementById('qFormTitle').textContent = 'Edit Question';
+      document.getElementById('qText').value = q.text;
+      document.getElementById('qCategory').value = q.category;
+      document.getElementById('qDifficulty').value = q.difficulty;
+      document.getElementById('qExplanation').value = q.explanation || '';
+      document.getElementById('qTags').value = (q.tags || []).join(', ');
+      buildOptionInputs(q.options, q.answer);
+      document.getElementById('tab-questions').scrollIntoView({ behavior: 'smooth' });
+    };
+
+    window.saveQuestion = async () => {
+      const id = document.getElementById('qId').value || `q_custom_${Date.now()}`;
+      const text = document.getElementById('qText').value.trim();
+      if (!text) { showToast('Question text required.', 'error'); return; }
+      const options = [0,1,2,3].map(i => document.getElementById(`opt${i}`)?.value.trim() || '');
+      const correctRadio = document.querySelector('input[name="correctOpt"]:checked');
+      const answer = correctRadio ? parseInt(correctRadio.value) : 0;
+      const q = {
+        id, text,
+        category: document.getElementById('qCategory').value,
+        difficulty: parseInt(document.getElementById('qDifficulty').value),
+        type: 'mcq',
+        options,
+        answer,
+        explanation: document.getElementById('qExplanation').value.trim(),
+        tags: document.getElementById('qTags').value.split(',').map(t => t.trim()).filter(Boolean)
+      };
+      await put('questions', q);
+      const idx = allQuestions.findIndex(x => x.id === id);
+      if (idx >= 0) allQuestions[idx] = q; else allQuestions.push(q);
+      renderQuestions(allQuestions);
+      renderStats();
+      resetQForm();
+      showToast('Question saved!', 'success');
+    };
+
+    window.deleteQuestion = async (id) => {
+      if (!confirm('Delete this question?')) return;
+      await del('questions', id);
+      allQuestions = allQuestions.filter(q => q.id !== id);
+      renderQuestions(allQuestions);
+      renderStats();
+      showToast('Question deleted.', 'success');
+    };
+
+    // =========== COURSES ===========
+    function renderCourses() {
+      document.getElementById('courseTableBody').innerHTML = allCourses.map(c => `
+        <tr>
+          <td><strong>${c.title}</strong></td>
+          <td><span class="tag">${c.category}</span></td>
+          <td>${c.difficulty}</td>
+          <td>${c.enrolledCount || 0}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="editCourse('${c.id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteCourse('${c.id}')">Del</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.resetCForm = () => {
+      document.getElementById('cId').value = '';
+      document.getElementById('cTitle').value = '';
+      document.getElementById('cDesc').value = '';
+      document.getElementById('cInstructor').value = '';
+      document.getElementById('cTags').value = '';
+      document.getElementById('cCategory').value = 'aptitude';
+      document.getElementById('cDifficulty').value = 'Beginner';
+    };
+
+    window.editCourse = (id) => {
+      const c = allCourses.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('cId').value = c.id;
+      document.getElementById('cTitle').value = c.title;
+      document.getElementById('cDesc').value = c.description;
+      document.getElementById('cInstructor').value = c.instructor;
+      document.getElementById('cTags').value = (c.tags || []).join(', ');
+      document.getElementById('cCategory').value = c.category;
+      document.getElementById('cDifficulty').value = c.difficulty;
+    };
+
+    window.saveCourse = async () => {
+      const id = document.getElementById('cId').value || `course_custom_${Date.now()}`;
+      const title = document.getElementById('cTitle').value.trim();
+      if (!title) { showToast('Title required.', 'error'); return; }
+      const existing = allCourses.find(c => c.id === id) || {};
+      const c = {
+        ...existing, id, title,
+        description: document.getElementById('cDesc').value.trim(),
+        category: document.getElementById('cCategory').value,
+        difficulty: document.getElementById('cDifficulty').value,
+        instructor: document.getElementById('cInstructor').value.trim(),
+        tags: document.getElementById('cTags').value.split(',').map(t => t.trim()).filter(Boolean),
+        modules: existing.modules || [],
+        enrolledCount: existing.enrolledCount || 0
+      };
+      await put('courses', c);
+      const idx = allCourses.findIndex(x => x.id === id);
+      if (idx >= 0) allCourses[idx] = c; else allCourses.push(c);
+      renderCourses();
+      renderStats();
+      resetCForm();
+      showToast('Course saved!', 'success');
+    };
+
+    window.deleteCourse = async (id) => {
+      if (!confirm('Delete this course?')) return;
+      await del('courses', id);
+      allCourses = allCourses.filter(c => c.id !== id);
+      renderCourses();
+      renderStats();
+      showToast('Course deleted.', 'success');
+    };
+
+    // =========== ANALYTICS TAB ===========
+    function drawAdminChart(canvasId, labels, values, color) {
+      const canvas = document.getElementById(canvasId);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.offsetWidth * dpr || 400 * dpr;
+      canvas.height = 180 * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = canvas.offsetWidth || 400, h = 180;
+      const pad = { l:36,r:10,t:10,b:36 };
+      const cW = w-pad.l-pad.r, cH = h-pad.t-pad.b;
+      const max = Math.max(...values, 1);
+      ctx.fillStyle = getCSSVar('--surface2'); ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = getCSSVar('--border'); ctx.lineWidth = 1;
+      [0,0.5,1].forEach(f => {
+        const y = pad.t + cH*(1-f);
+        ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(w-pad.r,y); ctx.stroke();
+        ctx.fillStyle = getCSSVar('--text-muted'); ctx.font='10px sans-serif'; ctx.textAlign='right';
+        ctx.fillText(Math.round(max*f), pad.l-4, y+4);
+      });
+      const bW = cW/labels.length*0.6, gap = cW/labels.length;
+      values.forEach((v,i) => {
+        const x = pad.l + gap*i + (gap-bW)/2;
+        const bH = (v/max)*cH;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x, pad.t+cH-bH, bW, bH, 3) : ctx.rect(x, pad.t+cH-bH, bW, bH);
+        ctx.fill();
+        ctx.fillStyle = getCSSVar('--text-muted'); ctx.font='10px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(labels[i], pad.l+gap*i+gap/2, h-8);
+        if (v>0) { ctx.fillStyle = getCSSVar('--text'); ctx.fillText(v, x+bW/2, pad.t+cH-bH-4); }
+      });
+    }
+
+    function renderAnalytics() {
+      const CATS = ['aptitude','logic','verbal','math','cs'];
+      const catCounts = CATS.map(c => allAttempts.filter(a => a.category === c).length);
+      setTimeout(() => drawAdminChart('adminCatChart', CATS.map(c=>c.slice(0,3)), catCounts, getCSSVar('--primary')), 50);
+
+      const now = Date.now();
+      const days = Array.from({length:7}, (_,i) => {
+        const start = now - (6-i)*86400000;
+        return allUsers.filter(u => u.joinDate >= start && u.joinDate < start+86400000).length;
+      });
+      const dayLabels = Array.from({length:7},(_,i)=>{
+        const d=new Date(now-(6-i)*86400000);
+        return d.toLocaleDateString('en',{weekday:'short'});
+      });
+      setTimeout(() => drawAdminChart('adminRegChart', dayLabels, days, getCSSVar('--success')), 100);
+
+      const sorted = [...allUsers].sort((a,b) => (b.xp||0)-(a.xp||0)).slice(0,10);
+      document.getElementById('adminTopBody').innerHTML = sorted.map((u,i) => {
+        const quizCount = allAttempts.filter(a => a.userId === u.id).length;
+        return `<tr>
+          <td>${i+1}</td>
+          <td><strong>${u.username}</strong></td>
+          <td><span class="badge-role badge-role-${u.role}">${u.role}</span></td>
+          <td>${(u.xp||0).toLocaleString()}</td>
+          <td>${levelFromXP(u.xp||0)}</td>
+          <td>${quizCount}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // =========== TABS ===========
+    window.switchTab = (name) => {
+      document.querySelectorAll('.admin-tab').forEach((t,i) => {
+        const tabs = ['users','questions','courses','analytics'];
+        t.classList.toggle('active', tabs[i] === name);
+      });
+      document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
+      document.getElementById(`tab-${name}`).classList.add('active');
+      if (name === 'analytics') renderAnalytics();
+    };
+
+    // =========== INIT ===========
+    await loadAll();
+    renderStats();
+    renderUsers(allUsers);
+    buildOptionInputs();
+    renderQuestions(allQuestions);
+    renderCourses();
+  </script>
 </body>
 </html>

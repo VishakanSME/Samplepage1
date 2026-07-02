@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Study Planner — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .planner-grid {
+      display: grid;
+      grid-template-columns: 60px repeat(7, 1fr);
+      gap: 2px;
+      background: var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      font-size: 0.78rem;
+    }
+    .planner-cell {
+      background: var(--surface2);
+      padding: 8px 4px;
+      text-align: center;
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      position: relative;
+    }
+    .planner-cell:hover { background: var(--primary)22; }
+    .planner-cell.has-session { background: var(--primary)44; color: var(--primary); font-weight: 700; }
+    .planner-cell.today-col { border-top: 2px solid var(--primary); }
+    .planner-header { background: var(--surface); font-weight: 700; color: var(--text-muted); padding: 8px 4px; text-align: center; }
+    .planner-time { background: var(--surface); color: var(--text-muted); font-size: 0.7rem; padding: 8px 4px; text-align: right; display: flex; align-items: center; justify-content: flex-end; }
+    .goal-ring-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .heatmap-cell { border-radius: 2px; transition: opacity 0.2s; cursor: default; }
+    .session-badge { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+    .plan-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; }
+    .plan-modal.open { display: flex; }
+    .plan-modal-card { background: var(--surface); border-radius: var(--radius); padding: 24px; width: 320px; max-width: 95vw; }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container">
+      <div class="page-header flex-between" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="page-title">📅 Study Planner</h1>
+          <p class="page-subtitle">Schedule and track your weekly study sessions</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-ghost btn-sm" id="prevWeek">&#8249; Prev</button>
+          <span id="weekLabel" style="font-weight:700;font-size:0.9rem;"></span>
+          <button class="btn btn-ghost btn-sm" id="nextWeek">Next &#8250;</button>
+        </div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:1fr 260px;gap:20px;align-items:start;">
+        <!-- Main planner -->
+        <div>
+          <div class="card mb-16">
+            <div class="planner-grid" id="plannerGrid"></div>
+          </div>
+
+          <!-- Activity heatmap -->
+          <div class="card">
+            <div class="card-header" style="margin-bottom:12px;">
+              <h2 class="card-title">Activity Heatmap (Last 52 Weeks)</h2>
+            </div>
+            <div style="overflow-x:auto;">
+              <canvas id="heatmapCanvas" height="90" style="display:block;"></canvas>
+            </div>
+            <div style="display:flex;gap:4px;align-items:center;margin-top:8px;font-size:0.75rem;color:var(--text-muted);">
+              Less
+              <div style="width:10px;height:10px;border-radius:2px;background:var(--border);"></div>
+              <div style="width:10px;height:10px;border-radius:2px;background:var(--primary)44;"></div>
+              <div style="width:10px;height:10px;border-radius:2px;background:var(--primary)88;"></div>
+              <div style="width:10px;height:10px;border-radius:2px;background:var(--primary)cc;"></div>
+              <div style="width:10px;height:10px;border-radius:2px;background:var(--primary);"></div>
+              More
+            </div>
+          </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div>
+          <!-- Goal ring -->
+          <div class="card mb-16" style="text-align:center;">
+            <div class="card-title" style="margin-bottom:16px;">Today's Goal</div>
+            <div class="goal-ring-wrap">
+              <canvas id="goalRing" width="120" height="120"></canvas>
+              <div style="font-size:1.4rem;font-weight:800;color:var(--primary);" id="goalMinutes">0 min</div>
+              <div style="font-size:0.8rem;color:var(--text-muted);">of <span id="goalTarget">60</span> min goal</div>
+            </div>
+            <div style="margin-top:16px;">
+              <label class="form-label" style="font-size:0.78rem;">Daily Goal (minutes)</label>
+              <input type="range" id="goalSlider" min="15" max="180" step="15" value="60" style="width:100%;margin-top:4px;">
+            </div>
+          </div>
+
+          <!-- Quick log session -->
+          <div class="card mb-16">
+            <div class="card-title" style="margin-bottom:12px;">Log Session Now</div>
+            <div class="form-group">
+              <select class="form-control form-control-sm" id="quickCategory">
+                <option value="aptitude">Aptitude</option>
+                <option value="logic">Logic</option>
+                <option value="verbal">Verbal</option>
+                <option value="math">Math</option>
+                <option value="cs">Computer Science</option>
+                <option value="flashcards">Flashcards</option>
+                <option value="reading">Reading</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <select class="form-control form-control-sm" id="quickDuration">
+                <option value="15">15 minutes</option>
+                <option value="30" selected>30 minutes</option>
+                <option value="45">45 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="90">1.5 hours</option>
+                <option value="120">2 hours</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-sm" style="width:100%;" onclick="logSessionNow()">+ Log Session</button>
+          </div>
+
+          <!-- This week stats -->
+          <div class="card">
+            <div class="card-title" style="margin-bottom:12px;">This Week</div>
+            <div id="weekStats" style="font-size:0.85rem;display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plan modal -->
+  <div class="plan-modal" id="planModal">
+    <div class="plan-modal-card">
+      <h3 style="margin-bottom:16px;" id="modalTitle">Plan Session</h3>
+      <div class="form-group">
+        <label class="form-label">Subject</label>
+        <select class="form-control" id="modalCategory">
+          <option value="aptitude">Aptitude</option>
+          <option value="logic">Logic</option>
+          <option value="verbal">Verbal</option>
+          <option value="math">Math</option>
+          <option value="cs">Computer Science</option>
+          <option value="flashcards">Flashcards</option>
+          <option value="reading">Reading</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Duration (minutes)</label>
+        <select class="form-control" id="modalDuration">
+          <option value="15">15</option>
+          <option value="30" selected>30</option>
+          <option value="45">45</option>
+          <option value="60">60</option>
+          <option value="90">90</option>
+          <option value="120">120</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes (optional)</label>
+        <input class="form-control" id="modalNotes" placeholder="e.g. Focus on percentages...">
+      </div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="saveModalSession()">Save</button>
+        <button class="btn btn-ghost" style="flex:1;" onclick="closeModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast } from './js/nav.js';
+    import { put, getAll, query, get } from './js/db.js';
+    import { awardXP } from './js/xp.js';
+    import { getCSSVar } from './js/themes.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('study-planner.html');
+
+    const HOURS = [7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22];
+    const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    let weekOffset = 0;
+    let pendingCell = null; // { day (0-6), hour, date (YYYY-MM-DD) }
+    let allSessions = [];
+
+    // Load all study sessions for this user
+    async function loadSessions() {
+      allSessions = await query('studySessions', 'userId', session.userId);
+    }
+
+    function getWeekDates(offset) {
+      const now = new Date();
+      const day = now.getDay(); // 0=Sun
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - day + offset * 7);
+      startOfWeek.setHours(0,0,0,0);
+      return Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(startOfWeek);
+        d.setDate(startOfWeek.getDate() + i);
+        return d;
+      });
+    }
+
+    function dateStr(d) {
+      return d.toISOString().slice(0,10);
+    }
+
+    function todayStr() {
+      return dateStr(new Date());
+    }
+
+    function renderPlanner() {
+      const dates = getWeekDates(weekOffset);
+      const today = todayStr();
+      const grid = document.getElementById('plannerGrid');
+
+      // Label
+      const start = dates[0], end = dates[6];
+      document.getElementById('weekLabel').textContent =
+        `${start.toLocaleDateString('en',{month:'short',day:'numeric'})} – ${end.toLocaleDateString('en',{month:'short',day:'numeric',year:'numeric'})}`;
+
+      // Build grid HTML
+      const sessionsByCell = {};
+      allSessions.forEach(s => {
+        const d = new Date(s.date);
+        const ds = dateStr(d);
+        const h = d.getHours();
+        const key = `${ds}_${h}`;
+        if (!sessionsByCell[key]) sessionsByCell[key] = [];
+        sessionsByCell[key].push(s);
+      });
+
+      let html = '';
+      // Header row
+      html += '<div class="planner-header"></div>';
+      dates.forEach((d, i) => {
+        const isToday = dateStr(d) === today;
+        html += `<div class="planner-header ${isToday ? 'today-col' : ''}" style="${isToday ? 'color:var(--primary);' : ''}">${DAYS[i]}<br><span style="font-weight:400;">${d.getDate()}</span></div>`;
+      });
+
+      HOURS.forEach(h => {
+        const label = h === 12 ? '12 PM' : h < 12 ? `${h} AM` : `${h-12} PM`;
+        html += `<div class="planner-time">${label}</div>`;
+        dates.forEach((d, di) => {
+          const ds = dateStr(d);
+          const key = `${ds}_${h}`;
+          const sessions = sessionsByCell[key] || [];
+          const hasSession = sessions.length > 0;
+          const isToday = ds === today;
+          const cats = [...new Set(sessions.map(s => s.area))].join('/');
+          const mins = sessions.reduce((a, s) => a + (s.duration || 0), 0);
+          html += `<div class="planner-cell ${hasSession ? 'has-session' : ''} ${isToday ? 'today-col' : ''}"
+            onclick="openPlanModal('${ds}', ${h})"
+            title="${hasSession ? cats + ' (' + mins + ' min)' : 'Click to plan'}"
+          >
+            ${hasSession ? `<span style="font-size:0.7rem;">${cats.slice(0,8)}<br>${mins}m</span>` : ''}
+            ${hasSession ? '<div class="session-badge"></div>' : ''}
+          </div>`;
+        });
+      });
+
+      grid.innerHTML = html;
+    }
+
+    function renderWeekStats() {
+      const dates = getWeekDates(weekOffset);
+      const weekStart = dates[0].getTime();
+      const weekEnd = dates[6].getTime() + 86400000;
+      const weekSessions = allSessions.filter(s => s.date >= weekStart && s.date < weekEnd);
+      const totalMins = weekSessions.reduce((a, s) => a + (s.duration || 0), 0);
+      const days = new Set(weekSessions.map(s => dateStr(new Date(s.date)))).size;
+      const catCounts = {};
+      weekSessions.forEach(s => { catCounts[s.area] = (catCounts[s.area] || 0) + s.duration; });
+      const topCat = Object.entries(catCounts).sort((a,b) => b[1]-a[1])[0];
+
+      document.getElementById('weekStats').innerHTML = `
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Total time</span><strong>${totalMins} min</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Sessions</span><strong>${weekSessions.length}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Active days</span><strong>${days}/7</strong></div>
+        ${topCat ? `<div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Top subject</span><strong>${topCat[0]}</strong></div>` : ''}
+      `;
+    }
+
+    // Goal ring
+    function drawGoalRing(done, goal) {
+      const canvas = document.getElementById('goalRing');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = 120 * dpr; canvas.height = 120 * dpr;
+      ctx.scale(dpr, dpr);
+      const cx = 60, cy = 60, r = 46, lw = 10;
+      const pct = Math.min(done / goal, 1);
+      ctx.clearRect(0, 0, 120, 120);
+      // Track
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+      ctx.strokeStyle = getCSSVar('--border'); ctx.lineWidth = lw; ctx.stroke();
+      // Fill
+      if (pct > 0) {
+        ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI/2, -Math.PI/2 + pct * Math.PI*2);
+        ctx.strokeStyle = pct >= 1 ? getCSSVar('--success') : getCSSVar('--primary');
+        ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.stroke();
+      }
+      // Percent text
+      ctx.fillStyle = getCSSVar('--text'); ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${Math.round(pct*100)}%`, cx, cy);
+    }
+
+    function updateGoalDisplay() {
+      const today = todayStr();
+      const todaySessions = allSessions.filter(s => dateStr(new Date(s.date)) === today);
+      const doneMins = todaySessions.reduce((a, s) => a + (s.duration || 0), 0);
+      const goalMins = parseInt(document.getElementById('goalSlider').value);
+      document.getElementById('goalMinutes').textContent = `${doneMins} min`;
+      document.getElementById('goalTarget').textContent = goalMins;
+      drawGoalRing(doneMins, goalMins);
+    }
+
+    // Heatmap
+    function drawHeatmap() {
+      const canvas = document.getElementById('heatmapCanvas');
+      const WEEKS = 52, CELL = 12, GAP = 2;
+      const W = WEEKS * (CELL + GAP);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = W * dpr; canvas.height = 90 * dpr;
+      canvas.style.width = W + 'px'; canvas.style.height = '90px';
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      // Build day count map
+      const dayMap = {};
+      allSessions.forEach(s => { const ds = dateStr(new Date(s.date)); dayMap[ds] = (dayMap[ds] || 0) + (s.duration || 0); });
+
+      const today = new Date(); today.setHours(0,0,0,0);
+      const primary = getCSSVar('--primary');
+      const border = getCSSVar('--border');
+
+      ctx.fillStyle = getCSSVar('--surface2'); ctx.fillRect(0, 0, W, 90);
+
+      // Day labels
+      const dayLabels = ['S','M','T','W','T','F','S'];
+      ctx.font = '9px sans-serif'; ctx.fillStyle = getCSSVar('--text-muted'); ctx.textAlign = 'left';
+      for (let d = 0; d < 7; d++) {
+        ctx.fillText(dayLabels[d], 0, 14 + d * (CELL + GAP));
+      }
+
+      // Draw cells (52 weeks, 7 days)
+      for (let w = 0; w < WEEKS; w++) {
+        for (let d = 0; d < 7; d++) {
+          const daysAgo = (WEEKS - 1 - w) * 7 + (6 - d);
+          const date = new Date(today); date.setDate(today.getDate() - daysAgo);
+          if (date > today) continue;
+          const ds = dateStr(date);
+          const mins = dayMap[ds] || 0;
+          const x = 14 + w * (CELL + GAP);
+          const y = d * (CELL + GAP);
+          let alpha = '00';
+          if (mins >= 120) alpha = 'ff';
+          else if (mins >= 60) alpha = 'cc';
+          else if (mins >= 30) alpha = '88';
+          else if (mins > 0) alpha = '44';
+          ctx.fillStyle = mins > 0 ? primary + alpha : border;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(x, y, CELL, CELL, 2) : ctx.rect(x, y, CELL, CELL);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Modal
+    window.openPlanModal = (dateStr, hour) => {
+      pendingCell = { dateStr, hour };
+      document.getElementById('modalTitle').textContent = `Plan Session — ${dateStr} at ${hour}:00`;
+      document.getElementById('planModal').classList.add('open');
+    };
+
+    window.closeModal = () => {
+      document.getElementById('planModal').classList.remove('open');
+      pendingCell = null;
+    };
+
+    window.saveModalSession = async () => {
+      if (!pendingCell) return;
+      const category = document.getElementById('modalCategory').value;
+      const duration = parseInt(document.getElementById('modalDuration').value);
+      const notes = document.getElementById('modalNotes').value.trim();
+      const [y,m,d] = pendingCell.dateStr.split('-').map(Number);
+      const date = new Date(y, m-1, d, pendingCell.hour, 0, 0, 0);
+      const sessionRecord = {
+        id: `plan_${session.userId}_${Date.now()}`,
+        userId: session.userId,
+        date: date.getTime(),
+        duration,
+        area: category,
+        notes,
+        xpEarned: 0
+      };
+      await put('studySessions', sessionRecord);
+      allSessions.push(sessionRecord);
+      closeModal();
+      renderPlanner();
+      renderWeekStats();
+      updateGoalDisplay();
+      drawHeatmap();
+      showToast('Session planned!', 'success');
+    };
+
+    window.logSessionNow = async () => {
+      const category = document.getElementById('quickCategory').value;
+      const duration = parseInt(document.getElementById('quickDuration').value);
+      const sessionRecord = {
+        id: `log_${session.userId}_${Date.now()}`,
+        userId: session.userId,
+        date: Date.now(),
+        duration,
+        area: category,
+        xpEarned: Math.round(duration * 1.5)
+      };
+      await put('studySessions', sessionRecord);
+      allSessions.push(sessionRecord);
+      await awardXP(session.userId, sessionRecord.xpEarned, 'study_session');
+      renderPlanner();
+      renderWeekStats();
+      updateGoalDisplay();
+      drawHeatmap();
+      showToast(`+${sessionRecord.xpEarned} XP! Session logged.`, 'success');
+    };
+
+    // Load goal from localStorage
+    const savedGoal = localStorage.getItem('lms_daily_goal');
+    if (savedGoal) document.getElementById('goalSlider').value = savedGoal;
+    document.getElementById('goalSlider').addEventListener('input', () => {
+      localStorage.setItem('lms_daily_goal', document.getElementById('goalSlider').value);
+      updateGoalDisplay();
+    });
+
+    // Week nav
+    document.getElementById('prevWeek').addEventListener('click', () => { weekOffset--; renderPlanner(); renderWeekStats(); });
+    document.getElementById('nextWeek').addEventListener('click', () => { weekOffset++; renderPlanner(); renderWeekStats(); });
+
+    // Kick off
+    await loadSessions();
+    renderPlanner();
+    renderWeekStats();
+    updateGoalDisplay();
+    drawHeatmap();
+  </script>
+</body>
+</html>

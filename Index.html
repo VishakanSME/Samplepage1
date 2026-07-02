@@ -1,20 +1,197 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="LearnForge — Free advanced LMS with spaced repetition, AI quiz battles, knowledge graphs, and offline support.">
+  <title>LearnForge — Free Advanced LMS</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#4285f4">
+  <style>
+    .typewriter { display: inline-block; overflow: hidden; white-space: nowrap; border-right: 3px solid var(--primary); animation: typewriter 2.5s steps(12) 0.5s both, blink 0.7s step-end 3s infinite; }
+    @keyframes typewriter { from { width: 0; } to { width: 100%; } }
+    @keyframes blink { 0%,100% { border-color: var(--primary); } 50% { border-color: transparent; } }
+    .floating-card:nth-child(2) { animation-delay: -2s; }
+    .floating-card:nth-child(3) { animation-delay: -4s; }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+    .step { display: flex; align-items: flex-start; gap: 14px; }
+    .step-num { width: 36px; height: 36px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+    .step-content strong { display: block; font-weight: 700; margin-bottom: 4px; }
+    .step-content span { font-size: 0.88rem; color: var(--text-muted); }
+    footer { background: var(--surface); border-top: 1px solid var(--border); padding: 32px 20px; text-align: center; color: var(--text-muted); font-size: 0.88rem; }
+    footer strong { color: var(--primary); }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>Welcome to the Mock Test Portal</h1>
-        <p>Your one-stop solution for aptitude practice.</p>
-        <div class="button-container">
-            <a href="register.html" class="btn">Sign Up</a>
-            <a href="login.html" class="btn">Login</a>
-        </div>
+  <section class="hero">
+    <span class="hero-badge">🎓 100% Free · No Credit Card · Works Offline</span>
+    <h1 class="hero-title">
+      Learn Smarter with<br>
+      <span class="typewriter">LearnForge</span>
+    </h1>
+    <p class="hero-subtitle">
+      The world's most feature-rich free LMS. Spaced repetition, AI quiz battles,
+      gamification, knowledge graphs, code playground — all offline-capable.
+    </p>
+    <div class="hero-cta">
+      <a href="register.html" class="btn btn-primary btn-lg">🚀 Start Learning Free</a>
+      <a href="login.html" class="btn btn-outline btn-lg">Sign In</a>
     </div>
-    <script src="script.js"></script>
+    <div class="hero-stats">
+      <div class="hero-stat"><span class="hero-stat-value counter" data-target="200">0</span><span class="hero-stat-label">Questions</span></div>
+      <div class="hero-stat"><span class="hero-stat-value counter" data-target="10">0</span><span class="hero-stat-label">Courses</span></div>
+      <div class="hero-stat"><span class="hero-stat-value counter" data-target="30">0</span><span class="hero-stat-label">Achievements</span></div>
+      <div class="hero-stat"><span class="hero-stat-value counter" data-target="50">0</span><span class="hero-stat-label">Levels</span></div>
+      <div class="hero-stat"><span class="hero-stat-value">∞</span><span class="hero-stat-label">Free Forever</span></div>
+    </div>
+  </section>
+
+  <section class="features-section">
+    <div class="container">
+      <h2 class="section-title">Features Usually Behind a Paywall — All Free</h2>
+      <p class="section-subtitle">Built entirely with Web APIs. Zero dependencies. Works offline.</p>
+      <div class="features-grid">
+        <div class="feature-card" style="animation: float 6s ease-in-out infinite;">
+          <span class="feature-icon">🧠</span>
+          <h3 class="feature-title">SM-2 Spaced Repetition</h3>
+          <p class="feature-desc">The SuperMemo algorithm schedules reviews at the exact moment before forgetting. Science-backed memory retention that compounds over time.</p>
+        </div>
+        <div class="feature-card" style="animation: float 6s ease-in-out -2s infinite;">
+          <span class="feature-icon">⚔️</span>
+          <h3 class="feature-title">AI Quiz Battles</h3>
+          <p class="feature-desc">Rapid 10-question duels against an AI opponent. Three difficulty levels. Animated score ticker. Win XP and achievements.</p>
+        </div>
+        <div class="feature-card" style="animation: float 6s ease-in-out -4s infinite;">
+          <span class="feature-icon">🏆</span>
+          <h3 class="feature-title">50-Level XP System</h3>
+          <p class="feature-desc">Earn XP for every action. Level up from Novice through Scholar, Expert, Master, Sage, and Legend. 30+ achievements to unlock.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">🗺️</span>
+          <h3 class="feature-title">Interactive Knowledge Map</h3>
+          <p class="feature-desc">Canvas-rendered topic graph with physics simulation. Node size = content depth. Color = mastery level. Click to navigate.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">💻</span>
+          <h3 class="feature-title">Code Playground</h3>
+          <p class="feature-desc">In-browser JavaScript editor with console output. 10 coding challenges with automatic test runners. No setup required.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">🔬</span>
+          <h3 class="feature-title">Learning DNA Profiler</h3>
+          <p class="feature-desc">Determines if you're Visual, Auditory, Reading, or Kinesthetic. Content presentation adapts to your style — read-aloud auto-on for auditory learners.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">📊</span>
+          <h3 class="feature-title">Learning Analytics</h3>
+          <p class="feature-desc">Canvas charts for time studied, accuracy trends, XP growth, and weak-area analysis. Know exactly where to focus.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">🔊</span>
+          <h3 class="feature-title">Voice Read-Aloud</h3>
+          <p class="feature-desc">Web Speech API reads lesson text aloud with sentence-level highlighting. Variable speed 0.5× to 2×. Pause and resume anytime.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">📱</span>
+          <h3 class="feature-title">Offline PWA</h3>
+          <p class="feature-desc">Install as a native app. Study anywhere with zero internet — Service Worker caches all content after first load.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="background: var(--surface); padding: 80px 20px;">
+    <div class="container">
+      <h2 class="section-title">Get Started in 60 Seconds</h2>
+      <p class="section-subtitle">No payment. No email verification loops. Just start learning.</p>
+      <div class="steps mt-24">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-content"><strong>Take Learning DNA Quiz</strong><span>4 questions identify Visual / Auditory / Reading / Kinesthetic style.</span></div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-content"><strong>Enroll in Courses</strong><span>10 free courses: Aptitude, Logic, Verbal, Math, CS.</span></div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-content"><strong>Quiz & Battle</strong><span>Earn XP, unlock achievements, climb the leaderboard.</span></div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-content"><strong>Review Flashcards</strong><span>SM-2 brings cards back at the perfect time. Never forget again.</span></div>
+        </div>
+      </div>
+      <div class="text-center mt-24">
+        <a href="register.html" class="btn btn-primary btn-lg">Create Free Account →</a>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding: 80px 20px; background: var(--bg);">
+    <div class="container">
+      <h2 class="section-title">5 Beautiful Themes</h2>
+      <p class="section-subtitle">Click a theme to preview it live.</p>
+      <div class="theme-picker" style="max-width: 640px; margin: 32px auto 0;">
+        <div class="theme-card" data-theme="default" onclick="previewTheme(this,'default')">
+          <div class="theme-preview" style="background: linear-gradient(135deg, #e8f0fe 40%, #4285f4 100%);"></div>
+          <div class="theme-name">Classic Blue</div>
+        </div>
+        <div class="theme-card" data-theme="dark" onclick="previewTheme(this,'dark')">
+          <div class="theme-preview" style="background: linear-gradient(135deg, #161b22 40%, #7b9fff 100%);"></div>
+          <div class="theme-name">Dark Mode</div>
+        </div>
+        <div class="theme-card" data-theme="forest" onclick="previewTheme(this,'forest')">
+          <div class="theme-preview" style="background: linear-gradient(135deg, #e8f5ee 40%, #2d9e6b 100%);"></div>
+          <div class="theme-name">Forest</div>
+        </div>
+        <div class="theme-card" data-theme="ocean" onclick="previewTheme(this,'ocean')">
+          <div class="theme-preview" style="background: linear-gradient(135deg, #e0f7fa 40%, #00897b 100%);"></div>
+          <div class="theme-name">Ocean</div>
+        </div>
+        <div class="theme-card" data-theme="neon" onclick="previewTheme(this,'neon')">
+          <div class="theme-preview" style="background: linear-gradient(135deg, #0a0014 40%, #9c27b0 100%);"></div>
+          <div class="theme-name">Neon Purple</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Built with pure HTML, CSS, and JavaScript — <strong>zero dependencies, zero cost, forever free.</strong></p>
+    <p style="margin-top:8px;"><a href="register.html">Get Started</a> · <a href="courses.html">Courses</a> · <a href="login.html">Login</a></p>
+  </footer>
+
+  <script type="module">
+    import { applyTheme } from './js/themes.js';
+    const saved = localStorage.getItem('lms_theme') || 'default';
+    applyTheme(saved);
+    document.querySelector(`[data-theme="${saved}"]`)?.classList.add('selected');
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+    // Animated counters
+    const counters = document.querySelectorAll('.counter[data-target]');
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        const el = e.target, target = +el.dataset.target;
+        let n = 0;
+        const step = Math.ceil(target / 40);
+        const t = setInterval(() => { n = Math.min(n + step, target); el.textContent = n + '+'; if (n >= target) clearInterval(t); }, 40);
+        io.unobserve(el);
+      });
+    }, { threshold: 0.3 });
+    counters.forEach(c => io.observe(c));
+
+    window.previewTheme = (el, name) => {
+      applyTheme(name);
+      localStorage.setItem('lms_theme', name);
+      document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('selected'));
+      el.classList.add('selected');
+    };
+  </script>
 </body>
 </html>

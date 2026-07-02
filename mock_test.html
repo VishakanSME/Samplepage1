@@ -1,20 +1,222 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mock Test - Mock Test Portal</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mock Test — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Mock Test</h1>
-        <p>Select a test to start:</p>
-        <button class="btn">Aptitude Test</button>
-        <button class="btn">Logical Reasoning Test</button>
-        <button class="btn">Verbal Ability Test</button>
-        <a href="dashboard.html" class="btn">Back to Dashboard</a>
+  <div class="page-wrapper">
+    <div class="container-narrow">
+      <div id="setupScreen">
+        <div class="page-header text-center">
+          <h1 class="page-title">📝 Mock Test</h1>
+          <p class="page-subtitle">Full-length timed test simulating real exam conditions</p>
+        </div>
+
+        <div class="card mb-20">
+          <div class="card-header"><h2 class="card-title">Configure Test</h2></div>
+          <div class="form-group">
+            <label class="form-label">Test Type</label>
+            <select class="form-control" id="testType">
+              <option value="full">Full Mock (50 questions · 60 min)</option>
+              <option value="sectional">Sectional Test (20 questions · 25 min)</option>
+              <option value="quick">Quick Practice (10 questions · 15 min)</option>
+            </select>
+          </div>
+          <div class="form-group" id="categoryWrap">
+            <label class="form-label">Category (for Sectional)</label>
+            <select class="form-control" id="testCategory">
+              <option value="all">All Categories</option>
+              <option value="aptitude">Aptitude</option>
+              <option value="logic">Logic</option>
+              <option value="verbal">Verbal</option>
+              <option value="math">Math</option>
+              <option value="cs">Computer Science</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Difficulty</label>
+            <select class="form-control" id="testDiff">
+              <option value="">Mixed (all difficulties)</option>
+              <option value="1">Easy (1-2)</option>
+              <option value="3">Medium (3)</option>
+              <option value="4">Hard (4-5)</option>
+            </select>
+          </div>
+          <div class="card" style="background:var(--surface2);border:none;margin-top:4px;margin-bottom:16px;">
+            <div style="font-weight:700;margin-bottom:8px;font-size:0.9rem;">📋 Test Rules</div>
+            <ul style="padding-left:16px;font-size:0.85rem;color:var(--text-muted);line-height:2;">
+              <li>Questions are timed — the clock doesn't stop</li>
+              <li>You can flag questions and revisit them</li>
+              <li>Submit before time expires or it auto-submits</li>
+              <li>Detailed analysis shown after completion</li>
+            </ul>
+          </div>
+          <button class="btn btn-primary btn-block btn-lg" onclick="startTest()">🚀 Start Mock Test</button>
+        </div>
+      </div>
+
+      <!-- Test screen -->
+      <div id="testScreen" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+          <div style="font-weight:700;">Question <span id="currQNum">1</span> / <span id="totalQNum">10</span></div>
+          <div class="timer-display urgent" id="testTimerDisplay">⏱ --:--</div>
+          <button class="btn btn-ghost btn-sm" onclick="flagQuestion()">🚩 Flag</button>
+        </div>
+
+        <!-- Progress dots -->
+        <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:16px;" id="qDots"></div>
+
+        <div class="card">
+          <div class="question-text" id="testQuestion"></div>
+          <div class="options-grid" id="testOptions"></div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" onclick="prevQ()" id="prevBtn">◀ Prev</button>
+          <button class="btn btn-ghost btn-sm" onclick="nextQ()" id="nextBtn">Next ▶</button>
+          <button class="btn btn-danger btn-sm" style="margin-left:auto;" onclick="confirmSubmit()">Submit Test</button>
+        </div>
+      </div>
+
+      <!-- Result screen -->
+      <div id="resultScreen" style="display:none;"></div>
     </div>
-    <script src="script.js"></script>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast, handleXPResult } from './js/nav.js';
+    import { getQuestions, submitQuizAttempt, formatTime } from './js/quiz-engine.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('mock_test.html');
+
+    const TEST_CONFIG = {
+      full:      { count: 50, time: 3600, category: 'all' },
+      sectional: { count: 20, time: 1500, category: null },
+      quick:     { count: 10, time:  900, category: 'all' },
+    };
+
+    let questions = [], answers = [], flagged = new Set(), currentQ = 0;
+    let testTimer = null, timeLeft = 0, startTime = 0;
+
+    window.startTest = async () => {
+      const type = document.getElementById('testType').value;
+      const cfg = TEST_CONFIG[type];
+      const category = type === 'sectional' ? document.getElementById('testCategory').value : cfg.category;
+      const diffSel = document.getElementById('testDiff').value;
+
+      questions = await getQuestions(category, cfg.count, diffSel ? parseInt(diffSel) : null);
+      if (!questions.length) { showToast('No questions available.', 'warning'); return; }
+
+      answers = new Array(questions.length).fill(null);
+      flagged = new Set();
+      currentQ = 0;
+      timeLeft = cfg.time;
+      startTime = Date.now();
+
+      document.getElementById('setupScreen').style.display = 'none';
+      document.getElementById('testScreen').style.display = 'block';
+      document.getElementById('totalQNum').textContent = questions.length;
+
+      renderDots();
+      renderQuestion();
+      startTimerDisplay();
+    };
+
+    function startTimerDisplay() {
+      testTimer = setInterval(() => {
+        timeLeft--;
+        const m = Math.floor(timeLeft/60), s = timeLeft%60;
+        document.getElementById('testTimerDisplay').textContent = `⏱ ${m}:${String(s).padStart(2,'0')}`;
+        if (timeLeft <= 0) { clearInterval(testTimer); autoSubmit(); }
+        if (timeLeft <= 300) document.getElementById('testTimerDisplay').style.color = 'var(--danger)';
+      }, 1000);
+    }
+
+    function renderDots() {
+      document.getElementById('qDots').innerHTML = questions.map((_, i) => {
+        let bg = 'var(--border)';
+        if (answers[i] !== null) bg = 'var(--primary)';
+        if (flagged.has(i)) bg = '#fbbc04';
+        if (i === currentQ) bg = 'var(--accent)';
+        return `<div onclick="jumpTo(${i})" style="width:24px;height:24px;border-radius:50%;background:${bg};cursor:pointer;font-size:0.7rem;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">${i+1}</div>`;
+      }).join('');
+    }
+
+    function renderQuestion() {
+      const q = questions[currentQ];
+      document.getElementById('currQNum').textContent = currentQ + 1;
+      document.getElementById('testQuestion').textContent = q.text;
+      document.getElementById('testOptions').innerHTML = q.options.map((opt, i) => `
+        <button class="option-btn ${answers[currentQ] === i ? 'selected-answer' : ''}" onclick="selectAnswer(${i})">
+          ${String.fromCharCode(65+i)}. ${opt}
+        </button>
+      `).join('');
+      document.getElementById('prevBtn').style.visibility = currentQ === 0 ? 'hidden' : 'visible';
+      document.getElementById('nextBtn').style.visibility = currentQ === questions.length-1 ? 'hidden' : 'visible';
+    }
+
+    window.selectAnswer = (idx) => {
+      answers[currentQ] = idx;
+      renderQuestion();
+      renderDots();
+    };
+
+    window.flagQuestion = () => {
+      if (flagged.has(currentQ)) flagged.delete(currentQ);
+      else flagged.add(currentQ);
+      renderDots();
+      showToast(flagged.has(currentQ) ? 'Question flagged' : 'Flag removed', 'info');
+    };
+
+    window.jumpTo = (i) => { currentQ = i; renderQuestion(); renderDots(); };
+    window.prevQ = () => { if (currentQ > 0) { currentQ--; renderQuestion(); renderDots(); } };
+    window.nextQ = () => { if (currentQ < questions.length-1) { currentQ++; renderQuestion(); renderDots(); } };
+
+    window.confirmSubmit = () => {
+      const unanswered = answers.filter(a => a === null).length;
+      const msg = unanswered > 0
+        ? `You have ${unanswered} unanswered question(s). Submit anyway?`
+        : 'Submit test?';
+      if (confirm(msg)) autoSubmit();
+    };
+
+    async function autoSubmit() {
+      clearInterval(testTimer);
+      document.getElementById('testScreen').style.display = 'none';
+      const timeTaken = Math.round((Date.now() - startTime) / 1000);
+      const result = await submitQuizAttempt(session.userId, 'mock', questions, answers, timeTaken, false, false);
+      await handleXPResult(result.xpResult);
+
+      document.getElementById('resultScreen').style.display = 'block';
+      document.getElementById('resultScreen').innerHTML = `
+        <div class="card text-center animate-fade-in">
+          <div style="font-size:3rem;margin-bottom:8px;">${result.accuracy >= 80 ? '🏆' : result.accuracy >= 60 ? '🎯' : '📚'}</div>
+          <h2 style="margin-bottom:4px;">Test Complete!</h2>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0;">
+            <div class="stat-card"><div class="stat-value">${result.score}/${result.total}</div><div class="stat-label">Score</div></div>
+            <div class="stat-card"><div class="stat-value">${result.accuracy}%</div><div class="stat-label">Accuracy</div></div>
+            <div class="stat-card"><div class="stat-value">${formatTime(timeTaken)}</div><div class="stat-label">Time</div></div>
+          </div>
+          ${result.mistakes.length ? `
+            <div style="text-align:left;">
+              <div style="font-weight:700;margin-bottom:8px;">Weak Areas:</div>
+              ${[...new Set(result.mistakes.map(m => m.category))].map(c => `<span class="tag">${c}</span>`).join(' ')}
+            </div>
+          ` : '<p class="text-success font-bold">Perfect Score! 🎉</p>'}
+          <div style="display:flex;gap:12px;justify-content:center;margin-top:20px;flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="location.reload()">Try Again</button>
+            <a href="analytics.html" class="btn btn-outline">View Analytics</a>
+            <a href="dashboard.html" class="btn btn-ghost">Dashboard</a>
+          </div>
+        </div>
+      `;
+    }
+  </script>
 </body>
 </html>

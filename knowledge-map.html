@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Knowledge Map — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container">
+      <div class="page-header flex-between" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="page-title">🗺️ Knowledge Map</h1>
+          <p class="page-subtitle">Interactive visualization of your learning landscape</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;font-size:0.82rem;color:var(--text-muted);">
+          <span style="display:flex;gap:4px;align-items:center;"><span style="width:12px;height:12px;border-radius:50%;background:var(--success);display:inline-block;"></span>Mastered</span>
+          <span style="display:flex;gap:4px;align-items:center;"><span style="width:12px;height:12px;border-radius:50%;background:var(--primary);display:inline-block;"></span>Learning</span>
+          <span style="display:flex;gap:4px;align-items:center;"><span style="width:12px;height:12px;border-radius:50%;background:var(--border);display:inline-block;"></span>Not started</span>
+        </div>
+      </div>
+
+      <div class="knowledge-map-canvas-wrap" style="height:600px;">
+        <canvas id="kmCanvas" class="km-canvas" style="width:100%;height:100%;"></canvas>
+        <div class="km-tooltip" id="kmTooltip"></div>
+      </div>
+
+      <div class="card mt-16">
+        <div style="display:flex;gap:24px;flex-wrap:wrap;font-size:0.88rem;">
+          <div>💡 <strong>Click</strong> a node to navigate to that topic</div>
+          <div>🖱️ <strong>Hover</strong> for details</div>
+          <div>📏 Node size = content depth</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav } from './js/nav.js';
+    import { getAll, query } from './js/db.js';
+    import { getCSSVar } from './js/themes.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('knowledge-map.html');
+
+    const courses = await getAll('courses');
+    const attempts = await query('quizAttempts', 'userId', session.userId);
+    const user = await (await import('./js/db.js')).get('users', session.userId);
+
+    // Build nodes from courses + categories
+    const NODES = [
+      { id: 'root', label: 'LearnForge', x: 0, y: 0, r: 36, color: '#4285f4', category: 'root', link: 'dashboard.html' },
+      { id: 'aptitude', label: 'Aptitude', x: -200, y: -120, r: 28, color: '#34a853', category: 'aptitude', link: 'courses.html' },
+      { id: 'logic', label: 'Logic', x: 200, y: -120, r: 26, color: '#fbbc04', category: 'logic', link: 'courses.html' },
+      { id: 'verbal', label: 'Verbal', x: -250, y: 100, r: 24, color: '#ea4335', category: 'verbal', link: 'courses.html' },
+      { id: 'math', label: 'Math', x: 250, y: 100, r: 30, color: '#9c27b0', category: 'math', link: 'courses.html' },
+      { id: 'cs', label: 'CS', x: 0, y: 200, r: 32, category: 'cs', color: '#00897b', link: 'courses.html' },
+      // Topic nodes
+      { id: 'percentage', label: 'Percentage', x: -290, y: -200, r: 18, color: '#66bb6a', category: 'aptitude', link: 'quiz.html' },
+      { id: 'ratio', label: 'Ratio', x: -180, y: -240, r: 16, color: '#66bb6a', category: 'aptitude', link: 'quiz.html' },
+      { id: 'speed', label: 'Speed', x: -80, y: -200, r: 16, color: '#66bb6a', category: 'aptitude', link: 'quiz.html' },
+      { id: 'series', label: 'Series', x: 130, y: -220, r: 18, color: '#ffd54f', category: 'logic', link: 'quiz.html' },
+      { id: 'syllogism', label: 'Syllogism', x: 280, y: -200, r: 17, color: '#ffd54f', category: 'logic', link: 'quiz.html' },
+      { id: 'analogy', label: 'Analogy', x: 340, y: -100, r: 16, color: '#ffd54f', category: 'logic', link: 'quiz.html' },
+      { id: 'grammar', label: 'Grammar', x: -340, y: 60, r: 17, color: '#ef9a9a', category: 'verbal', link: 'quiz.html' },
+      { id: 'vocabulary', label: 'Vocabulary', x: -310, y: 180, r: 16, color: '#ef9a9a', category: 'verbal', link: 'quiz.html' },
+      { id: 'algebra', label: 'Algebra', x: 180, y: 220, r: 18, color: '#ce93d8', category: 'math', link: 'quiz.html' },
+      { id: 'calculus', label: 'Calculus', x: 320, y: 160, r: 17, color: '#ce93d8', category: 'math', link: 'quiz.html' },
+      { id: 'dsa', label: 'DSA', x: 80, y: 280, r: 20, color: '#80cbc4', category: 'cs', link: 'quiz.html' },
+      { id: 'dbms', label: 'DBMS', x: -80, y: 280, r: 18, color: '#80cbc4', category: 'cs', link: 'quiz.html' },
+      { id: 'networking', label: 'Networks', x: 0, y: 340, r: 17, color: '#80cbc4', category: 'cs', link: 'quiz.html' },
+    ];
+
+    const EDGES = [
+      ['root','aptitude'],['root','logic'],['root','verbal'],['root','math'],['root','cs'],
+      ['aptitude','percentage'],['aptitude','ratio'],['aptitude','speed'],
+      ['logic','series'],['logic','syllogism'],['logic','analogy'],
+      ['verbal','grammar'],['verbal','vocabulary'],
+      ['math','algebra'],['math','calculus'],
+      ['cs','dsa'],['cs','dbms'],['cs','networking'],
+      ['percentage','ratio'], // cross-topic link
+    ];
+
+    // Color nodes by mastery
+    const catAccuracy = {};
+    attempts.forEach(a => {
+      if (!catAccuracy[a.category]) catAccuracy[a.category] = [];
+      catAccuracy[a.category].push(a.accuracy);
+    });
+    NODES.forEach(n => {
+      const accs = catAccuracy[n.category];
+      if (accs && accs.length) {
+        const avg = accs.reduce((s,v) => s+v, 0) / accs.length;
+        if (avg >= 80) n.color = '#34a853'; // mastered
+        else if (avg >= 50) n.color = '#fbbc04'; // learning
+      }
+    });
+
+    const canvas = document.getElementById('kmCanvas');
+    let animFrame, hoveredNode = null;
+    let offsetX = 0, offsetY = 0, scale = 1;
+    let isDragging = false, dragStart = null, dragOffset = null;
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      offsetX = rect.width / 2;
+      offsetY = rect.height / 2;
+      draw();
+    }
+
+    function toScreen(x, y) {
+      return { sx: x * scale + offsetX, sy: y * scale + offsetY };
+    }
+
+    function draw() {
+      const canvas = document.getElementById('kmCanvas');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.width / dpr, H = canvas.height / dpr;
+      ctx.clearRect(0, 0, W, H);
+
+      // Background
+      ctx.fillStyle = getCSSVar('--surface2');
+      ctx.fillRect(0, 0, W, H);
+
+      // Draw edges
+      EDGES.forEach(([a, b]) => {
+        const na = NODES.find(n => n.id === a);
+        const nb = NODES.find(n => n.id === b);
+        if (!na || !nb) return;
+        const { sx: ax, sy: ay } = toScreen(na.x, na.y);
+        const { sx: bx, sy: by } = toScreen(nb.x, nb.y);
+        ctx.beginPath();
+        ctx.strokeStyle = getCSSVar('--border');
+        ctx.lineWidth = 1.5;
+        const mx = (ax + bx) / 2, my = (ay + by) / 2 - 30;
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo(mx, my, bx, by);
+        ctx.stroke();
+      });
+
+      // Draw nodes
+      NODES.forEach(n => {
+        const { sx, sy } = toScreen(n.x, n.y);
+        const r = n.r * scale;
+        const isHovered = n === hoveredNode;
+
+        // Shadow
+        ctx.shadowColor = n.color + '60';
+        ctx.shadowBlur = isHovered ? 20 : 8;
+
+        // Circle
+        ctx.beginPath();
+        ctx.arc(sx, sy, r + (isHovered ? 3 : 0), 0, Math.PI * 2);
+        ctx.fillStyle = n.color;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Label
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `${Math.max(9, Math.round(10 * scale))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(n.label, sx, sy);
+      });
+    }
+
+    // Interaction
+    function getNodeAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = clientX - rect.left, my = clientY - rect.top;
+      return NODES.find(n => {
+        const { sx, sy } = toScreen(n.x, n.y);
+        const r = n.r * scale + 4;
+        return Math.hypot(mx - sx, my - sy) <= r;
+      });
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const node = getNodeAt(e.clientX, e.clientY);
+      hoveredNode = node;
+      const tooltip = document.getElementById('kmTooltip');
+      if (node) {
+        canvas.style.cursor = 'pointer';
+        const acc = catAccuracy[node.category];
+        const avgAcc = acc ? Math.round(acc.reduce((s,v)=>s+v,0)/acc.length) : 0;
+        tooltip.style.opacity = '1';
+        tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+        tooltip.style.top = (e.clientY - rect.top - 10) + 'px';
+        tooltip.textContent = `${node.label} · ${acc ? `${avgAcc}% mastery` : 'Not started'}`;
+      } else {
+        canvas.style.cursor = isDragging ? 'grabbing' : 'grab';
+        tooltip.style.opacity = '0';
+      }
+
+      if (isDragging && dragStart) {
+        offsetX = dragOffset.x + (e.clientX - dragStart.x);
+        offsetY = dragOffset.y + (e.clientY - dragStart.y);
+      }
+      draw();
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      dragStart = { x: e.clientX, y: e.clientY };
+      dragOffset = { x: offsetX, y: offsetY };
+    });
+
+    canvas.addEventListener('mouseup', (e) => {
+      if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5) {
+        const node = getNodeAt(e.clientX, e.clientY);
+        if (node && node.link) location.href = node.link;
+      }
+      isDragging = false;
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      scale = Math.max(0.4, Math.min(2.5, scale * (e.deltaY > 0 ? 0.9 : 1.1)));
+      draw();
+    }, { passive: false });
+
+    window.addEventListener('resize', resize);
+    resize();
+  </script>
+</body>
+</html>

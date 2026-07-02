@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .speak-highlight { background: var(--accent); border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container">
+      <div id="lessonWrap">
+        <div class="no-data">Loading lesson...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getFullUser } from './js/auth.js';
+    import { initNav, showToast, handleXPResult } from './js/nav.js';
+    import { getAll, put } from './js/db.js';
+    import { awardXP, XP_EVENTS } from './js/xp.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('courses.html');
+
+    const params = new URLSearchParams(location.search);
+    const courseId = params.get('course');
+    const lessonId = params.get('lesson');
+
+    const courses = await getAll('courses');
+    const course = courses.find(c => c.id === courseId);
+    if (!course) { location.href = 'courses.html'; }
+
+    const allLessons = course.modules.flatMap(m => m.lessons);
+    const lesson = allLessons.find(l => l.id === lessonId);
+    if (!lesson) { location.href = `course-detail.html?id=${courseId}`; }
+
+    const lessonIdx = allLessons.findIndex(l => l.id === lessonId);
+    const prevLesson = lessonIdx > 0 ? allLessons[lessonIdx - 1] : null;
+    const nextLesson = lessonIdx < allLessons.length - 1 ? allLessons[lessonIdx + 1] : null;
+
+    const user = await getFullUser(session.userId);
+
+    // Cognitive load meter
+    let readingStart = Date.now();
+    let cognitiveTimer = null;
+    function startCognitiveTimer() {
+      cognitiveTimer = setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        const elapsed = Math.round((Date.now() - readingStart) / 60000);
+        if (elapsed >= 25) {
+          document.getElementById('cognitiveMeter').style.display = 'block';
+          clearInterval(cognitiveTimer);
+        }
+      }, 30000);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearInterval(cognitiveTimer);
+      else { readingStart = Date.now(); startCognitiveTimer(); }
+    });
+
+    document.getElementById('lessonWrap').innerHTML = `
+      <div class="mb-16 flex-between">
+        <a href="course-detail.html?id=${courseId}" class="btn btn-ghost btn-sm">← Back to Course</a>
+        <span class="text-sm text-muted">Lesson ${lessonIdx + 1} of ${allLessons.length}</span>
+      </div>
+
+      <div class="read-aloud-bar mb-16" id="readAloudBar">
+        <button class="btn btn-ghost btn-sm" id="speakBtn" onclick="toggleSpeech()">🔊 Read Aloud</button>
+        <input type="range" id="speedSlider" min="0.5" max="2" step="0.25" value="1" style="width:80px;" oninput="updateSpeed(this.value)">
+        <span id="speedLabel" style="font-size:0.78rem;color:var(--text-muted);">1×</span>
+        <div style="flex:1;"></div>
+        <button class="btn btn-ghost btn-sm" id="markCompleteBtn" onclick="markComplete()">✓ Mark Complete</button>
+      </div>
+
+      <div class="cognitive-meter" id="cognitiveMeter">
+        ⏰ You've been reading for 25 minutes. Consider taking a 5-minute break for better retention!
+        <button class="btn btn-sm btn-ghost" onclick="this.parentElement.style.display='none';readingStart=Date.now();startCognitiveTimer();">Dismiss</button>
+      </div>
+
+      <div class="lesson-layout">
+        <div class="lesson-content-area" id="lessonContent">
+          <h1 style="font-size:1.4rem;font-weight:800;margin-bottom:20px;">${lesson.title}</h1>
+          ${lesson.content}
+        </div>
+        <div class="lesson-sidebar">
+          <div class="notes-area">
+            <div class="notes-title">📝 My Notes</div>
+            <textarea class="notes-textarea" id="notesArea" placeholder="Type your notes here..." oninput="saveNotes()"></textarea>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">Auto-saved</div>
+          </div>
+          <div class="card card-sm">
+            <div style="font-weight:600;font-size:0.88rem;margin-bottom:12px;">Lesson Progress</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);">⏱ Est. ${lesson.duration} min read</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">📂 ${course.title}</div>
+          </div>
+          ${nextLesson ? `<a href="lesson.html?course=${courseId}&lesson=${nextLesson.id}" class="btn btn-primary btn-block">Next Lesson →</a>` : `<a href="course-detail.html?id=${courseId}" class="btn btn-success btn-block">✓ Course Complete</a>`}
+          ${prevLesson ? `<a href="lesson.html?course=${courseId}&lesson=${prevLesson.id}" class="btn btn-outline btn-block btn-sm">← Previous</a>` : ''}
+        </div>
+      </div>
+    `;
+
+    // Adapt content to learning style
+    adaptToLearningStyle(user.learningStyle);
+    startCognitiveTimer();
+
+    // Load saved notes
+    const notesKey = `notes_${lessonId}`;
+    document.getElementById('notesArea').value = localStorage.getItem(notesKey) || '';
+    window.saveNotes = () => localStorage.setItem(notesKey, document.getElementById('notesArea').value);
+
+    // Mark complete
+    window.markComplete = async () => {
+      if (!(user.completedLessons || []).includes(lessonId)) {
+        user.completedLessons = [...(user.completedLessons || []), lessonId];
+        await put('users', user);
+        const xpResult = await awardXP(session.userId, XP_EVENTS.LESSON_COMPLETE, 'lesson-complete');
+        showToast(`Lesson complete! +${XP_EVENTS.LESSON_COMPLETE} XP`, 'success');
+        await handleXPResult(xpResult);
+        document.getElementById('markCompleteBtn').textContent = '✓ Completed';
+        document.getElementById('markCompleteBtn').disabled = true;
+      }
+    };
+    if ((user.completedLessons || []).includes(lessonId)) {
+      document.getElementById('markCompleteBtn').textContent = '✓ Completed';
+      document.getElementById('markCompleteBtn').disabled = true;
+    }
+
+    // Voice Read-Aloud
+    let utterance = null, speaking = false, speed = 1;
+    window.toggleSpeech = () => {
+      if (speaking) {
+        speechSynthesis.cancel();
+        speaking = false;
+        document.getElementById('speakBtn').textContent = '🔊 Read Aloud';
+      } else {
+        const text = document.getElementById('lessonContent').innerText;
+        utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = speed;
+        utterance.onend = () => { speaking = false; document.getElementById('speakBtn').textContent = '🔊 Read Aloud'; };
+        speechSynthesis.speak(utterance);
+        speaking = true;
+        document.getElementById('speakBtn').textContent = '⏸ Pause';
+      }
+    };
+    window.updateSpeed = (val) => {
+      speed = parseFloat(val);
+      document.getElementById('speedLabel').textContent = `${val}×`;
+      if (utterance) utterance.rate = speed;
+    };
+
+    function adaptToLearningStyle(style) {
+      const contentEl = document.getElementById('lessonContent');
+      if (!contentEl) return;
+      switch (style) {
+        case 'visual':
+          contentEl.querySelectorAll('h2, h3').forEach(h => h.style.borderLeft = '4px solid var(--primary)');
+          contentEl.querySelectorAll('h2, h3').forEach(h => h.style.paddingLeft = '12px');
+          contentEl.querySelectorAll('strong').forEach(s => s.style.color = 'var(--primary)');
+          break;
+        case 'auditory':
+          document.getElementById('readAloudBar').classList.add('prominent');
+          setTimeout(() => showToast('💡 Tip: Use Read Aloud for your auditory learning style!', 'info'), 2000);
+          break;
+        case 'kinesthetic':
+          document.getElementById('notesArea').focus();
+          document.getElementById('notesArea').placeholder = 'Write down key insights as you read — kinesthetic learning!';
+          break;
+        case 'reading':
+          contentEl.style.fontSize = '1.05rem';
+          contentEl.style.lineHeight = '1.85';
+          const wc = contentEl.innerText.split(/\s+/).length;
+          const mins = Math.ceil(wc / 200);
+          document.querySelector('.lesson-sidebar .card-sm div').textContent += ` (~${mins} min)`;
+          break;
+      }
+    }
+  </script>
+</body>
+</html>

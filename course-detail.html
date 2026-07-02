@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Course — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .module-accordion { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 10px; }
+    .module-header { padding: 14px 18px; background: var(--surface2); cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+    .module-lessons { display: none; padding: 0 18px 10px; }
+    .module-accordion.open .module-lessons { display: block; }
+    .lesson-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .lesson-row:last-child { border-bottom: none; }
+    .lesson-icon { width: 28px; height: 28px; border-radius: 50%; background: var(--primary-light); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; flex-shrink: 0; }
+    .lesson-icon.done { background: var(--success); color: white; }
+    .progress-ring { transform: rotate(-90deg); }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container">
+      <div id="courseDetail">
+        <div class="no-data">Loading course...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getFullUser } from './js/auth.js';
+    import { initNav, showToast } from './js/nav.js';
+    import { get, put, getAll } from './js/db.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('courses.html');
+
+    const params = new URLSearchParams(location.search);
+    const courseId = params.get('id');
+    if (!courseId) { location.href = 'courses.html'; }
+
+    const courses = await getAll('courses');
+    const course = courses.find(c => c.id === courseId);
+    if (!course) { location.href = 'courses.html'; }
+
+    const user = await getFullUser(session.userId);
+    const enrolled = (user.enrolledCourses || []).includes(courseId);
+    const completedLessons = user.completedLessons || [];
+    const totalLessons = course.modules.flatMap(m => m.lessons).length;
+    const completedCount = completedLessons.filter(id => id.startsWith(courseId)).length;
+    const progress = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
+
+    const ICONS = { aptitude: '🔢', logic: '🧩', verbal: '📖', math: '📐', cs: '💻' };
+
+    document.getElementById('courseDetail').innerHTML = `
+      <div class="mb-16"><a href="courses.html" class="btn btn-ghost btn-sm">← Back to Courses</a></div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:24px;align-items:start;flex-wrap:wrap;" class="mb-24">
+        <div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+            <span class="course-badge badge-${course.difficulty.toLowerCase()}">${course.difficulty}</span>
+            <span class="tag">${course.category}</span>
+            ${course.tags.slice(0,3).map(t => `<span class="tag">${t}</span>`).join('')}
+          </div>
+          <h1 style="font-size:1.6rem;font-weight:800;margin-bottom:10px;">${course.title}</h1>
+          <p style="color:var(--text-muted);margin-bottom:12px;line-height:1.6;">${course.description}</p>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:0.88rem;color:var(--text-muted);">
+            <span>👨‍🏫 ${course.instructor}</span>
+            <span>⏱ ${course.duration}</span>
+            <span>📖 ${totalLessons} lessons</span>
+            <span>👥 ${course.enrolledCount.toLocaleString()} enrolled</span>
+            <span>⭐ ${course.rating}/5</span>
+          </div>
+        </div>
+        <div style="text-align:center;min-width:120px;">
+          <svg width="100" height="100" class="progress-ring">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="8"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="${progress === 100 ? 'var(--success)' : 'var(--primary)'}" stroke-width="8"
+              stroke-dasharray="${2 * Math.PI * 42}" stroke-dashoffset="${2 * Math.PI * 42 * (1 - progress/100)}"
+              stroke-linecap="round" style="transition:stroke-dashoffset 1s ease;"/>
+          </svg>
+          <div style="font-size:1.3rem;font-weight:700;margin-top:-10px;">${progress}%</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">Complete</div>
+        </div>
+      </div>
+
+      ${enrolled
+        ? `<button class="btn btn-success btn-lg" onclick="startLearning()">Continue Learning →</button>`
+        : `<button class="btn btn-primary btn-lg" id="enrollBtn" onclick="enrollNow()">Enroll Free →</button>`}
+
+      <hr style="margin:28px 0;border:none;border-top:1px solid var(--border);">
+      <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:16px;">Course Content</h2>
+
+      ${course.modules.map((mod, mi) => `
+        <div class="module-accordion ${mi === 0 ? 'open' : ''}" id="mod_${mod.id}">
+          <div class="module-header" onclick="toggleModule('mod_${mod.id}')">
+            <span>${mi + 1}. ${mod.title}</span>
+            <span style="font-size:0.8rem;color:var(--text-muted);">${mod.lessons.length} lessons ▾</span>
+          </div>
+          <div class="module-lessons">
+            ${mod.lessons.map((lesson, li) => {
+              const done = completedLessons.includes(lesson.id);
+              return `
+                <div class="lesson-row">
+                  <div class="lesson-icon ${done ? 'done' : ''}">${done ? '✓' : (li+1)}</div>
+                  <div style="flex:1;">
+                    <div style="font-weight:${done?'600':'400'};">${lesson.title}</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted);">${lesson.type} · ${lesson.duration} min</div>
+                  </div>
+                  <a href="lesson.html?course=${courseId}&lesson=${lesson.id}" class="btn btn-ghost btn-sm">${done ? 'Review' : 'Start'}</a>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('')}
+    `;
+
+    window.toggleModule = (id) => {
+      document.getElementById(id).classList.toggle('open');
+    };
+
+    window.enrollNow = async () => {
+      user.enrolledCourses = [...(user.enrolledCourses || []), courseId];
+      await put('users', user);
+      showToast('Enrolled successfully!', 'success');
+      location.reload();
+    };
+
+    window.startLearning = () => {
+      const firstLesson = course.modules[0]?.lessons[0];
+      if (firstLesson) location.href = `lesson.html?course=${courseId}&lesson=${firstLesson.id}`;
+    };
+  </script>
+</body>
+</html>

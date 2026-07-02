@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .theme-picker { display:flex;flex-wrap:wrap;gap:12px;margin-top:8px; }
+    .theme-card {
+      width:110px;border:3px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;
+      overflow:hidden;transition:border-color 0.2s,transform 0.15s;
+    }
+    .theme-card:hover { transform:translateY(-2px); }
+    .theme-card.selected { border-color:var(--primary); }
+    .theme-preview { height:50px;display:flex;align-items:flex-end; }
+    .theme-swatch { flex:1;height:100%; }
+    .theme-label { padding:6px;font-size:0.75rem;font-weight:700;text-align:center;background:var(--surface2); }
+    .setting-row { display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border); }
+    .setting-row:last-child { border-bottom:none; }
+    .setting-label { font-weight:600;font-size:0.9rem; }
+    .setting-desc { font-size:0.78rem;color:var(--text-muted);margin-top:2px; }
+    .toggle-switch { position:relative;width:44px;height:24px;flex-shrink:0; }
+    .toggle-switch input { opacity:0;width:0;height:0; }
+    .toggle-slider { position:absolute;inset:0;background:var(--border);border-radius:24px;cursor:pointer;transition:background 0.2s; }
+    .toggle-slider::before { content:'';position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:transform 0.2s; }
+    .toggle-switch input:checked + .toggle-slider { background:var(--primary); }
+    .toggle-switch input:checked + .toggle-slider::before { transform:translateX(20px); }
+    .range-val { min-width:40px;text-align:right;font-weight:700;color:var(--primary);font-size:0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container-narrow">
+      <div class="page-header">
+        <h1 class="page-title">⚙️ Settings</h1>
+        <p class="page-subtitle">Customize your LearnForge experience</p>
+      </div>
+
+      <!-- Theme -->
+      <div class="card mb-20">
+        <div class="card-header"><h2 class="card-title">🎨 Appearance</h2></div>
+        <label class="form-label">Color Theme</label>
+        <div class="theme-picker" id="themePicker"></div>
+      </div>
+
+      <!-- Study preferences -->
+      <div class="card mb-20">
+        <div class="card-header"><h2 class="card-title">📚 Study Preferences</h2></div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Daily Goal</div>
+            <div class="setting-desc">Target study time per day</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="range" id="dailyGoalRange" min="15" max="180" step="15" value="60" style="width:120px;">
+            <span class="range-val" id="dailyGoalVal">60 min</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Quiz Timer</div>
+            <div class="setting-desc">Default time per question (seconds)</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="range" id="timerRange" min="10" max="60" step="5" value="30" style="width:120px;">
+            <span class="range-val" id="timerVal">30s</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Questions per Quiz</div>
+            <div class="setting-desc">Default number of questions</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="range" id="qCountRange" min="5" max="30" step="5" value="10" style="width:120px;">
+            <span class="range-val" id="qCountVal">10</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Show Explanations</div>
+            <div class="setting-desc">Display answer explanations after each question</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="showExpl" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Haptic Feedback</div>
+            <div class="setting-desc">Vibrate on correct / wrong answers (mobile)</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="hapticFeedback" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Notifications -->
+      <div class="card mb-20">
+        <div class="card-header"><h2 class="card-title">🔔 Notifications</h2></div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Study Reminders</div>
+            <div class="setting-desc">Browser push notifications for your daily goal</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="notifEnabled">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row" id="reminderTimeRow">
+          <div>
+            <div class="setting-label">Reminder Time</div>
+            <div class="setting-desc">When to send the daily study reminder</div>
+          </div>
+          <input type="time" id="reminderTime" value="20:00" class="form-control" style="width:110px;">
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Flashcard Due Alerts</div>
+            <div class="setting-desc">Alert when spaced-repetition cards are due</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="srsDue" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Accessibility -->
+      <div class="card mb-20">
+        <div class="card-header"><h2 class="card-title">♿ Accessibility</h2></div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Reduce Motion</div>
+            <div class="setting-desc">Disable animations and transitions</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="reduceMotion">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Large Text</div>
+            <div class="setting-desc">Increase base font size for readability</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="largeText">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">High Contrast</div>
+            <div class="setting-desc">Boost text/background contrast ratio</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="highContrast">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Data & Privacy -->
+      <div class="card mb-20">
+        <div class="card-header"><h2 class="card-title">🔒 Data &amp; Privacy</h2></div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Export My Data</div>
+            <div class="setting-desc">Download everything as a JSON file</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="exportData()">⬇️ Export</button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Reset Progress</div>
+            <div class="setting-desc">Clear all quiz attempts and flashcard history</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="resetProgress()">🔄 Reset Progress</button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Delete Account</div>
+            <div class="setting-desc">Permanently remove all data — cannot be undone</div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="deleteAccount()">🗑 Delete All</button>
+        </div>
+      </div>
+
+      <div style="text-align:center;margin-bottom:32px;">
+        <button class="btn btn-primary btn-lg" onclick="saveSettings()">Save All Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast } from './js/nav.js';
+    import { put, get, query, getAll, del } from './js/db.js';
+    import { applyTheme, saveTheme, THEMES } from './js/themes.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('settings.html');
+
+    // Load saved settings
+    let savedSettings = await get('userSettings', `settings_${session.userId}`) || {};
+
+    // =========== THEMES ===========
+    const THEME_COLORS = {
+      default: { bg:'#f0f4ff', primary:'#4285f4', accent:'#fbbc04', label:'Classic Blue' },
+      dark:    { bg:'#0d1117', primary:'#58a6ff', accent:'#f0883e', label:'Dark Mode' },
+      forest:  { bg:'#f0f4f0', primary:'#2e7d32', accent:'#ff8f00', label:'Forest Green' },
+      ocean:   { bg:'#e0f7fa', primary:'#00838f', accent:'#ff7043', label:'Ocean Teal' },
+      neon:    { bg:'#0d0019', primary:'#bf5af2', accent:'#30d158', label:'Neon Purple' },
+    };
+
+    const currentTheme = savedSettings.theme || localStorage.getItem('lms_theme') || 'default';
+    const picker = document.getElementById('themePicker');
+    picker.innerHTML = Object.entries(THEME_COLORS).map(([key, t]) => `
+      <div class="theme-card ${key === currentTheme ? 'selected' : ''}" id="tc_${key}" onclick="pickTheme('${key}')">
+        <div class="theme-preview">
+          <div class="theme-swatch" style="background:${t.bg};"></div>
+          <div class="theme-swatch" style="background:${t.primary};width:40%;"></div>
+          <div class="theme-swatch" style="background:${t.accent};width:20%;"></div>
+        </div>
+        <div class="theme-label">${t.label}</div>
+      </div>
+    `).join('');
+
+    window.pickTheme = (name) => {
+      document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById(`tc_${name}`)?.classList.add('selected');
+      applyTheme(name);
+    };
+
+    // =========== LOAD SETTINGS INTO CONTROLS ===========
+    function loadControls() {
+      const g = (id, def) => document.getElementById(id);
+      if (savedSettings.dailyGoal) document.getElementById('dailyGoalRange').value = savedSettings.dailyGoal;
+      if (savedSettings.quizTimer) document.getElementById('timerRange').value = savedSettings.quizTimer;
+      if (savedSettings.qCount) document.getElementById('qCountRange').value = savedSettings.qCount;
+      document.getElementById('showExpl').checked = savedSettings.showExpl !== false;
+      document.getElementById('hapticFeedback').checked = savedSettings.hapticFeedback !== false;
+      document.getElementById('notifEnabled').checked = !!savedSettings.notifEnabled;
+      document.getElementById('reminderTime').value = savedSettings.reminderTime || '20:00';
+      document.getElementById('srsDue').checked = savedSettings.srsDue !== false;
+      document.getElementById('reduceMotion').checked = !!savedSettings.reduceMotion;
+      document.getElementById('largeText').checked = !!savedSettings.largeText;
+      document.getElementById('highContrast').checked = !!savedSettings.highContrast;
+
+      // Load from localStorage fallback
+      const lsGoal = localStorage.getItem('lms_daily_goal');
+      if (lsGoal) document.getElementById('dailyGoalRange').value = lsGoal;
+
+      applyAccessibility();
+    }
+
+    function applyAccessibility() {
+      const root = document.documentElement;
+      if (document.getElementById('reduceMotion').checked) {
+        root.style.setProperty('--transition', '0s');
+      } else {
+        root.style.removeProperty('--transition');
+      }
+      if (document.getElementById('largeText').checked) {
+        root.style.fontSize = '18px';
+      } else {
+        root.style.fontSize = '';
+      }
+      if (document.getElementById('highContrast').checked) {
+        root.style.setProperty('--text', '#000');
+        root.style.setProperty('--bg', '#fff');
+      } else {
+        root.style.removeProperty('--text');
+        root.style.removeProperty('--bg');
+      }
+    }
+
+    // Range display updates
+    function bindRange(rangeId, valId, suffix) {
+      const el = document.getElementById(rangeId);
+      const vEl = document.getElementById(valId);
+      el.addEventListener('input', () => { vEl.textContent = el.value + suffix; });
+      vEl.textContent = el.value + suffix;
+    }
+    bindRange('dailyGoalRange', 'dailyGoalVal', ' min');
+    bindRange('timerRange', 'timerVal', 's');
+    bindRange('qCountRange', 'qCountVal', '');
+
+    // Notification toggle
+    document.getElementById('notifEnabled').addEventListener('change', async (e) => {
+      if (e.target.checked && 'Notification' in window) {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          e.target.checked = false;
+          showToast('Notification permission denied.', 'warning');
+        }
+      }
+    });
+
+    // Accessibility toggles
+    ['reduceMotion','largeText','highContrast'].forEach(id => {
+      document.getElementById(id).addEventListener('change', applyAccessibility);
+    });
+
+    // =========== SAVE ===========
+    window.saveSettings = async () => {
+      const selectedTheme = document.querySelector('.theme-card.selected')?.id.replace('tc_', '') || 'default';
+      const settings = {
+        id: `settings_${session.userId}`,
+        userId: session.userId,
+        theme: selectedTheme,
+        dailyGoal: parseInt(document.getElementById('dailyGoalRange').value),
+        quizTimer: parseInt(document.getElementById('timerRange').value),
+        qCount: parseInt(document.getElementById('qCountRange').value),
+        showExpl: document.getElementById('showExpl').checked,
+        hapticFeedback: document.getElementById('hapticFeedback').checked,
+        notifEnabled: document.getElementById('notifEnabled').checked,
+        reminderTime: document.getElementById('reminderTime').value,
+        srsDue: document.getElementById('srsDue').checked,
+        reduceMotion: document.getElementById('reduceMotion').checked,
+        largeText: document.getElementById('largeText').checked,
+        highContrast: document.getElementById('highContrast').checked,
+      };
+      await put('userSettings', settings);
+      savedSettings = settings;
+      await saveTheme(session.userId, selectedTheme);
+      localStorage.setItem('lms_daily_goal', settings.dailyGoal);
+      showToast('Settings saved!', 'success');
+    };
+
+    // =========== DATA ACTIONS ===========
+    window.exportData = async () => {
+      const user = await get('users', session.userId);
+      const attempts = await query('quizAttempts', 'userId', session.userId);
+      const cards = await query('flashcards', 'userId', session.userId);
+      const sessions = await query('studySessions', 'userId', session.userId);
+      const data = { user, quizAttempts: attempts, flashcards: cards, studySessions: sessions, exportDate: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `learnforge-${session.username}-export.json`;
+      a.click(); URL.revokeObjectURL(url);
+      showToast('Data exported!', 'success');
+    };
+
+    window.resetProgress = async () => {
+      if (!confirm('Clear all quiz attempts, flashcard history, and study sessions? Your account and courses stay.')) return;
+      const attempts = await query('quizAttempts', 'userId', session.userId);
+      const cards = await query('flashcards', 'userId', session.userId);
+      const sessions = await query('studySessions', 'userId', session.userId);
+      await Promise.all([
+        ...attempts.map(a => del('quizAttempts', a.id)),
+        ...cards.map(c => del('flashcards', c.id)),
+        ...sessions.map(s => del('studySessions', s.id)),
+      ]);
+      showToast('Progress reset.', 'success');
+    };
+
+    window.deleteAccount = () => {
+      if (confirm('⚠️ This permanently deletes ALL your data. This cannot be undone. Are you sure?')) {
+        indexedDB.deleteDatabase('lmsDB');
+        localStorage.clear();
+        sessionStorage.clear();
+        location.href = 'index.html';
+      }
+    };
+
+    loadControls();
+  </script>
+</body>
+</html>

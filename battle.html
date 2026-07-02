@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz Battle — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .battle-countdown { font-size: 4rem; font-weight: 900; text-align: center; color: var(--primary); animation: pulse 1s infinite; }
+    .ai-thinking { animation: pulse 0.8s infinite; color: var(--text-muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container-narrow">
+      <!-- Setup -->
+      <div id="setupScreen">
+        <div class="page-header text-center">
+          <h1 class="page-title">⚔️ Quiz Battle</h1>
+          <p class="page-subtitle">Challenge the AI in a rapid 10-question duel</p>
+        </div>
+        <div class="card">
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select class="form-control" id="battleCategory">
+              <option value="all">All Categories</option>
+              <option value="aptitude">Aptitude</option>
+              <option value="logic">Logic</option>
+              <option value="verbal">Verbal</option>
+              <option value="math">Math</option>
+              <option value="cs">Computer Science</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">AI Difficulty</label>
+            <select class="form-control" id="aiDifficulty">
+              <option value="easy">Easy (AI: 60% accuracy)</option>
+              <option value="medium" selected>Medium (AI: 75% accuracy)</option>
+              <option value="hard">Hard (AI: 90% accuracy)</option>
+              <option value="impossible">Impossible (AI: 100% accuracy)</option>
+            </select>
+          </div>
+          <button class="btn btn-primary btn-block btn-lg" id="startBattleBtn">⚔️ Start Battle!</button>
+        </div>
+        <div class="card mt-16 text-sm text-muted">
+          <strong style="color:var(--text);">Battle Rules:</strong>
+          <ul style="margin-top:8px;padding-left:16px;line-height:2;">
+            <li>10 rapid-fire questions, 15 seconds each</li>
+            <li>AI answers simultaneously (simulated)</li>
+            <li>Most correct answers wins</li>
+            <li>Winner earns extra XP!</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Countdown -->
+      <div id="countdownScreen" style="display:none;" class="text-center" style="padding:60px 0;">
+        <p style="font-size:1.2rem;margin-bottom:16px;font-weight:700;">Get Ready!</p>
+        <div class="battle-countdown" id="countdownNum">3</div>
+      </div>
+
+      <!-- Battle -->
+      <div id="battleScreen" style="display:none;">
+        <div class="battle-arena mb-20">
+          <div class="battle-player">
+            <div class="battle-player-name" id="playerName">You</div>
+            <div class="battle-score" id="playerScore">0</div>
+          </div>
+          <div class="battle-vs">VS</div>
+          <div class="battle-player">
+            <div class="battle-player-name">🤖 AI</div>
+            <div class="battle-score" id="aiScore">0</div>
+          </div>
+        </div>
+
+        <div class="battle-progress" id="battleProgress"></div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:12px;font-size:0.9rem;">
+            <span class="text-muted">Question <span id="battleQNum">1</span>/10</span>
+            <span class="timer-display urgent" id="battleTimer">⏱ 15</span>
+          </div>
+          <div class="question-text" id="battleQuestion"></div>
+          <div class="options-grid" id="battleOptions"></div>
+          <div id="aiStatus" class="ai-thinking mt-8" style="display:none;">🤖 AI is thinking...</div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div id="resultScreen" style="display:none;">
+        <div class="card battle-result animate-fade-in">
+          <div id="resultIcon" style="font-size:4rem;margin-bottom:16px;"></div>
+          <div id="resultTitle" class="win-text"></div>
+          <div class="result-breakdown mt-16">
+            <div class="result-stat"><div class="result-stat-value" id="resPlayer">0</div><div class="result-stat-label">Your Score</div></div>
+            <div class="result-stat"><div class="result-stat-value" id="resAI">0</div><div class="result-stat-label">AI Score</div></div>
+            <div class="result-stat"><div class="result-stat-value" id="resXP">+0</div><div class="result-stat-label">XP Earned</div></div>
+          </div>
+          <div style="display:flex;gap:12px;justify-content:center;margin-top:24px;flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="location.reload()">Play Again</button>
+            <a href="dashboard.html" class="btn btn-ghost">Dashboard</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast, handleXPResult } from './js/nav.js';
+    import { getQuestions, submitQuizAttempt, formatTime } from './js/quiz-engine.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('battle.html');
+
+    const AI_ACCURACY = { easy: 0.6, medium: 0.75, hard: 0.9, impossible: 1.0 };
+    let questions = [], playerScore = 0, aiScore = 0, currentQ = 0;
+    let battleTimer = null, answered = false;
+
+    document.getElementById('startBattleBtn').addEventListener('click', async () => {
+      const category = document.getElementById('battleCategory').value;
+      questions = await getQuestions(category, 10);
+      if (!questions.length) { showToast('No questions available.', 'warning'); return; }
+      document.getElementById('setupScreen').style.display = 'none';
+      document.getElementById('countdownScreen').style.display = 'block';
+      startCountdown();
+    });
+
+    function startCountdown() {
+      let n = 3;
+      document.getElementById('countdownNum').textContent = n;
+      const t = setInterval(() => {
+        n--;
+        if (n > 0) document.getElementById('countdownNum').textContent = n;
+        else {
+          clearInterval(t);
+          document.getElementById('countdownScreen').style.display = 'none';
+          document.getElementById('battleScreen').style.display = 'block';
+          initBattleProgress();
+          showBattleQuestion();
+        }
+      }, 1000);
+    }
+
+    function initBattleProgress() {
+      document.getElementById('battleProgress').innerHTML = Array.from({ length: 10 }, (_, i) =>
+        `<div class="battle-dot" id="bdot${i}"></div>`).join('');
+    }
+
+    function showBattleQuestion() {
+      if (currentQ >= questions.length) { endBattle(); return; }
+      const q = questions[currentQ];
+      answered = false;
+      document.getElementById('battleQNum').textContent = currentQ + 1;
+      document.getElementById('battleQuestion').textContent = q.text;
+      document.getElementById('aiStatus').style.display = 'none';
+
+      if (q.type === 'mcq') {
+        document.getElementById('battleOptions').innerHTML = q.options.map((opt, i) =>
+          `<button class="option-btn" data-idx="${i}" onclick="battleAnswer(this, ${i})">${String.fromCharCode(65+i)}. ${opt}</button>`
+        ).join('');
+      }
+
+      let timeLeft = 15;
+      document.getElementById('battleTimer').textContent = `⏱ ${timeLeft}`;
+      battleTimer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('battleTimer').textContent = `⏱ ${timeLeft}`;
+        if (timeLeft <= 0) { clearInterval(battleTimer); battleAnswer(null, -1); }
+      }, 1000);
+
+      // AI thinking delay
+      const aiDelay = 2000 + Math.random() * 8000;
+      setTimeout(() => {
+        if (!answered) document.getElementById('aiStatus').style.display = 'block';
+      }, 1000);
+    }
+
+    window.battleAnswer = (btn, idx) => {
+      if (answered) return;
+      answered = true;
+      clearInterval(battleTimer);
+      document.getElementById('aiStatus').style.display = 'none';
+
+      const q = questions[currentQ];
+      const difficulty = document.getElementById('aiDifficulty').value;
+      const aiCorrect = Math.random() < AI_ACCURACY[difficulty];
+
+      const playerCorrect = idx === q.answer;
+      if (playerCorrect) playerScore++;
+      if (aiCorrect) aiScore++;
+
+      // Animate scores
+      document.getElementById('playerScore').textContent = playerScore;
+      document.getElementById('aiScore').textContent = aiScore;
+      document.getElementById('playerScore').classList.add('bump');
+      setTimeout(() => document.getElementById('playerScore').classList.remove('bump'), 500);
+
+      // Mark option
+      if (btn) {
+        btn.classList.add(playerCorrect ? 'correct' : 'wrong');
+        document.querySelectorAll('.option-btn').forEach((b, i) => {
+          b.disabled = true;
+          if (i === q.answer) b.classList.add('correct');
+        });
+      }
+
+      // Update progress dots
+      const dot = document.getElementById(`bdot${currentQ}`);
+      if (dot) dot.classList.add(playerCorrect ? 'win' : 'loss');
+
+      currentQ++;
+      setTimeout(showBattleQuestion, 1200);
+    };
+
+    async function endBattle() {
+      document.getElementById('battleScreen').style.display = 'none';
+      document.getElementById('resultScreen').style.display = 'block';
+
+      const won = playerScore > aiScore;
+      const tie = playerScore === aiScore;
+      document.getElementById('resultIcon').textContent = won ? '🏆' : tie ? '🤝' : '😔';
+      const titleEl = document.getElementById('resultTitle');
+      titleEl.textContent = won ? 'You Win!' : tie ? "It's a Tie!" : 'AI Wins!';
+      titleEl.className = won ? 'win-text' : tie ? 'font-bold' : 'loss-text';
+      document.getElementById('resPlayer').textContent = playerScore;
+      document.getElementById('resAI').textContent = aiScore;
+
+      const result = await submitQuizAttempt(
+        session.userId, 'battle', questions,
+        [], Date.now(), true, won
+      );
+      document.getElementById('resXP').textContent = `+${won ? 150 : 30}`;
+      await handleXPResult(result.xpResult);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flashcards — LearnForge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="container-narrow">
+      <div class="page-header text-center">
+        <h1 class="page-title">🃏 Spaced Repetition</h1>
+        <p class="page-subtitle">SM-2 algorithm schedules reviews at the optimal moment</p>
+      </div>
+
+      <!-- Setup -->
+      <div id="setupArea">
+        <div class="card text-center mb-16">
+          <div class="stat-value" id="dueCount">—</div>
+          <div class="stat-label">Cards Due for Review</div>
+        </div>
+        <div class="card mb-16">
+          <h3 style="margin-bottom:12px;">Initialize Flashcards</h3>
+          <p class="text-sm text-muted mb-16">Load flashcards from a question category or all categories:</p>
+          <select class="form-control mb-16" id="initCategory">
+            <option value="all">All Categories</option>
+            <option value="aptitude">Aptitude</option>
+            <option value="logic">Logical Reasoning</option>
+            <option value="verbal">Verbal</option>
+            <option value="math">Mathematics</option>
+            <option value="cs">Computer Science</option>
+          </select>
+          <button class="btn btn-outline btn-block" id="initCardsBtn">Load Cards from Questions</button>
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" id="startReviewBtn">Start Review Session →</button>
+      </div>
+
+      <!-- Review -->
+      <div id="reviewArea" style="display:none;">
+        <div class="flashcard-counter" id="cardCounter">Card 1 of 10</div>
+
+        <div class="flashcard-scene">
+          <div class="flashcard" id="flashcard" onclick="flipCard()">
+            <div class="flashcard-face flashcard-front">
+              <div id="cardQuestion">Question text here</div>
+            </div>
+            <div class="flashcard-face flashcard-back">
+              <div id="cardAnswer">Answer here</div>
+            </div>
+          </div>
+        </div>
+        <div class="flashcard-hint" id="flipHint">👆 Click the card to reveal the answer</div>
+
+        <div class="confidence-buttons" id="confButtons" style="display:none;">
+          <button class="conf-btn conf-again" onclick="rateCard(0)">Again<br><span style="font-size:0.7rem;">&lt;1 day</span></button>
+          <button class="conf-btn conf-hard" onclick="rateCard(3)">Hard<br><span style="font-size:0.7rem;">tomorrow</span></button>
+          <button class="conf-btn conf-good" onclick="rateCard(4)">Good<br><span style="font-size:0.7rem;">a few days</span></button>
+          <button class="conf-btn conf-easy" onclick="rateCard(5)">Easy<br><span style="font-size:0.7rem;">a week+</span></button>
+        </div>
+
+        <div class="card mt-16 text-sm text-muted" id="cardMeta"></div>
+      </div>
+
+      <!-- Done -->
+      <div id="doneArea" style="display:none;" class="text-center">
+        <div class="card">
+          <span style="font-size:3rem; display:block; margin-bottom:16px;">🎉</span>
+          <h2 style="margin-bottom:8px;">Session Complete!</h2>
+          <div class="result-breakdown mt-16">
+            <div class="result-stat"><div class="result-stat-value" id="doneTotal">0</div><div class="result-stat-label">Reviewed</div></div>
+            <div class="result-stat"><div class="result-stat-value" id="doneEasy">0</div><div class="result-stat-label">Easy</div></div>
+            <div class="result-stat"><div class="result-stat-value" id="doneAgain">0</div><div class="result-stat-label">Again</div></div>
+          </div>
+          <div style="display:flex;gap:12px;justify-content:center;margin-top:24px;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="reviewMoreBtn">Review More</button>
+            <a href="dashboard.html" class="btn btn-ghost">Dashboard</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from './js/auth.js';
+    import { initNav, showToast, handleXPResult } from './js/nav.js';
+    import { getDueCards, reviewCard, initFlashcardsForUser, daysUntilReview } from './js/srs.js';
+    import { getAll, query } from './js/db.js';
+    import { awardXP, XP_EVENTS } from './js/xp.js';
+
+    const session = requireAuth();
+    if (!session) throw new Error('Not authenticated');
+    await initNav('flashcards.html');
+
+    let dueCards = [], currentCardIdx = 0, flipped = false;
+    let sessionStats = { total: 0, easy: 0, again: 0 };
+
+    async function loadDueCount() {
+      const cards = await getDueCards(session.userId, 100);
+      document.getElementById('dueCount').textContent = cards.length;
+    }
+    await loadDueCount();
+
+    document.getElementById('initCardsBtn').addEventListener('click', async () => {
+      const cat = document.getElementById('initCategory').value;
+      let questions = await getAll('questions');
+      if (cat !== 'all') questions = questions.filter(q => q.category === cat);
+      const added = await initFlashcardsForUser(session.userId, questions);
+      showToast(`Loaded ${added} new cards!`, 'success');
+      await loadDueCount();
+    });
+
+    document.getElementById('startReviewBtn').addEventListener('click', async () => {
+      dueCards = await getDueCards(session.userId, 20);
+      if (!dueCards.length) { showToast('No cards due right now. Come back later or load more cards!', 'info'); return; }
+      currentCardIdx = 0; flipped = false; sessionStats = { total: 0, easy: 0, again: 0 };
+      document.getElementById('setupArea').style.display = 'none';
+      document.getElementById('reviewArea').style.display = 'block';
+      showCard();
+    });
+
+    document.getElementById('reviewMoreBtn').addEventListener('click', async () => {
+      document.getElementById('doneArea').style.display = 'none';
+      document.getElementById('setupArea').style.display = 'block';
+      await loadDueCount();
+    });
+
+    function showCard() {
+      if (currentCardIdx >= dueCards.length) { endSession(); return; }
+      const card = dueCards[currentCardIdx];
+      document.getElementById('cardCounter').textContent = `Card ${currentCardIdx + 1} of ${dueCards.length}`;
+      document.getElementById('cardQuestion').textContent = card.question;
+      document.getElementById('cardAnswer').textContent = card.answer;
+      document.getElementById('flashcard').classList.remove('flipped');
+      document.getElementById('confButtons').style.display = 'none';
+      document.getElementById('flipHint').style.display = 'block';
+      flipped = false;
+      document.getElementById('cardMeta').innerHTML = `
+        Category: <strong>${card.category || '—'}</strong> ·
+        Reviews: <strong>${card.repetitions || 0}</strong> ·
+        Interval: <strong>${card.interval || 1} day${card.interval !== 1 ? 's' : ''}</strong>
+      `;
+    }
+
+    window.flipCard = () => {
+      flipped = !flipped;
+      document.getElementById('flashcard').classList.toggle('flipped', flipped);
+      if (flipped) {
+        document.getElementById('confButtons').style.display = 'grid';
+        document.getElementById('flipHint').style.display = 'none';
+      }
+    };
+
+    window.rateCard = async (quality) => {
+      const card = dueCards[currentCardIdx];
+      await reviewCard(card, quality);
+      sessionStats.total++;
+      if (quality === 0) sessionStats.again++;
+      if (quality === 5) sessionStats.easy++;
+      currentCardIdx++;
+      showCard();
+    };
+
+    async function endSession() {
+      const xpResult = await awardXP(session.userId, XP_EVENTS.FLASHCARD_SESSION, 'flashcard-session');
+      document.getElementById('reviewArea').style.display = 'none';
+      document.getElementById('doneArea').style.display = 'block';
+      document.getElementById('doneTotal').textContent = sessionStats.total;
+      document.getElementById('doneEasy').textContent = sessionStats.easy;
+      document.getElementById('doneAgain').textContent = sessionStats.again;
+      showToast('Flashcard session complete! XP earned.', 'success');
+      await handleXPResult(xpResult);
+    }
+  </script>
+</body>
+</html>
